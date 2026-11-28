@@ -383,11 +383,61 @@ button.disabled, button:disabled {
     background: var(--progress-bar-fill-color);
 }
 
+.task button {
+    gap: 6px;
+    text-align: left;
+}
+
+/* Position in the automation queue, as a badge on the button's corner */
 .task-automation {
     position: absolute;
-    top: 2px;
-    right: 2px;
-    font-size: smaller;
+    top: -10px;
+    left: -10px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--element-background-color-darker);
+    color: var(--default-text-color);
+    border: 1px solid var(--on-border-color);
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.task-automation:empty {
+    display: none;
+}
+
+/* XP per Energy of the Task's next rep, at the right edge of its button */
+.task-efficiency {
+    margin-left: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.task-efficiency-value {
+    font-size: 0.95em;
+    font-weight: bold;
+}
+
+.task-efficiency-label {
+    font-size: 0.65em;
+    opacity: 0.85;
+}
+
+/* The most efficient Task of the Zone */
+.task-efficiency.best {
+    box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 .disable-reason {
@@ -1113,7 +1163,8 @@ footer {
     gap: 3px;
 }
 
-/* Only as wide as their text, so they cover as little of the game as possible; click to dismiss */
+/* Only as wide as their text, so they cover as little of the game as possible
+   Clicks pass through to what's underneath (and dismiss the message, see setupMessageDismissal) */
 .message {
     background: rgba(13, 15, 18, 0.92);
     border: 1px solid var(--panel-border-color);
@@ -1122,8 +1173,6 @@ footer {
     padding: 4px 10px;
     border-radius: var(--default-border-radius);
     font-size: 0.85em;
-    pointer-events: auto;
-    cursor: pointer;
 }
 
 /* MARK: Responsive
@@ -1605,6 +1654,14 @@ html.high-contrast {
 
 html.high-contrast .task button:not(.disabled) {
     border-color: #fff;
+}
+
+html.high-contrast .task-efficiency {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+html.high-contrast .task-efficiency-label {
+    opacity: 1;
 }
 
 html.high-contrast button:focus-visible,

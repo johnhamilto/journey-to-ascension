@@ -458,6 +458,12 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
         }
     }
 
+    // XP per Energy, filled in by updateTaskRendering. Last in the button, so it sits at its right edge
+    const task_efficiency = createChildElement(task_button, "div");
+    task_efficiency.className = "task-efficiency hidden";
+    createChildElement(task_efficiency, "span").className = "task-efficiency-value";
+    createChildElement(task_efficiency, "span").className = "task-efficiency-label";
+
     const task_reps_div = document.createElement("div");
     task_reps_div.className = "task-reps";
 
@@ -627,6 +633,11 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
             const energy_cost_text = `<span class="${energy_cost_class}">${formatNumber(energy_cost, energy_cost > 0)}</span>`;
             createTwoElementRow(table, ENERGY_TEXT, `${energy_cost_text}`);
 
+            const xp_per_energy = calcXpPerEnergy(task);
+            if (xp_per_energy !== null) {
+                createTwoElementRow(table, `${XP_TEXT} per ${ENERGY_TEXT}`, formatXpPerEnergy(xp_per_energy));
+            }
+
             const task_ticks = estimateTotalTaskTicks(task, completions);
             if (task_ticks > completions) {
                 createTwoElementRow(table, `⏰Seconds`, formatNumber(estimateTaskTimeInSeconds(task, completions)));
@@ -692,9 +703,51 @@ function recreateTasks() {
     RENDERING.createTasks();
 }
 
+// How much XP each of the Task's Skills gets per point of Energy spent on its next rep
+// Null if the Task can't currently be done
+function calcXpPerEnergy(task: Task): number | null {
+    if (!task.enabled) {
+        return null;
+    }
+
+    const energy = estimateTotalTaskEnergyConsumption(task, 1);
+    const xp = calcTotalSkillXp(task, 1);
+    return energy > 0 ? xp / energy : Infinity;
+}
+
+function formatXpPerEnergy(xp_per_energy: number) {
+    return isFinite(xp_per_energy) ? formatNumber(xp_per_energy) : "∞";
+}
+
 function updateTaskRendering() {
+    const xp_per_energy_by_task = new Map<Task, number | null>();
+    let best_xp_per_energy = 0;
+    let comparable_tasks = 0;
+    for (const task of GAMESTATE.tasks) {
+        const xp_per_energy = calcXpPerEnergy(task);
+        xp_per_energy_by_task.set(task, xp_per_energy);
+        if (xp_per_energy !== null) {
+            best_xp_per_energy = Math.max(best_xp_per_energy, xp_per_energy);
+            ++comparable_tasks;
+        }
+    }
+
     for (const task of GAMESTATE.tasks) {
         const task_element = RENDERING.task_elements.get(task.task_definition) as HTMLElement;
+
+        const efficiency = task_element.querySelector<HTMLElement>(".task-efficiency");
+        if (efficiency) {
+            const xp_per_energy = xp_per_energy_by_task.get(task) ?? null;
+            const value_text = xp_per_energy === null ? "" : formatXpPerEnergy(xp_per_energy);
+            const value = efficiency.firstElementChild as HTMLElement;
+            if (value.textContent != value_text) {
+                value.textContent = value_text;
+                (efficiency.lastElementChild as HTMLElement).textContent = value_text == "" ? "" : "XP/🔋";
+                efficiency.classList.toggle("hidden", value_text == "");
+            }
+            // Only worth pointing out the best one when there's something to compare it to
+            efficiency.classList.toggle("best", xp_per_energy !== null && comparable_tasks > 1 && xp_per_energy >= best_xp_per_energy);
+        }
         const fill = task_element.querySelector<HTMLDivElement>(".progress-fill");
         if (fill) {
             fill.style.width = `${task.progress * 100 / calcTaskCost(task)}%`;
@@ -2113,7 +2166,6 @@ export function showInfoMessage(text: string) {
         }
     }
 
-    message_div.addEventListener("click", dismiss);
     setTimeout(dismiss, MESSAGE_DURATION_MS);
 }
 
@@ -2336,7 +2388,6 @@ function handleEvents() {
             }
         }
 
-        message_div.addEventListener("click", dismiss);
         setTimeout(dismiss, ROUTINE_EVENTS.includes(event.type) ? ROUTINE_MESSAGE_DURATION_MS : MESSAGE_DURATION_MS);
     }
 }
@@ -2851,6 +2902,20 @@ function toggleStickyTooltip(element: ElementWithTooltip) {
     }
 }
 
+// Messages float above the game, and let clicks through so they never block what's underneath
+// A click that lands on one also dismisses it
+function setupMessageDismissal() {
+    document.addEventListener("click", (event) => {
+        for (const message of Array.from(RENDERING.messages_element.children)) {
+            const rect = message.getBoundingClientRect();
+            if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+                message.remove();
+                RENDERING.message_contexts.delete(message);
+            }
+        }
+    }, true);
+}
+
 function setupTouchInput() {
     const root = document.documentElement;
     root.classList.toggle("touch-input", window.matchMedia("(pointer: coarse)").matches);
@@ -3035,6 +3100,7 @@ export class Rendering {
         setupOpenStats();
         setupItemUndo();
         setupTouchInput();
+        setupMessageDismissal();
     }
 
     public start() {
