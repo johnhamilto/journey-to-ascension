@@ -1,4 +1,5 @@
 import { handleHotkeyPressed, handleHotkeyReleased, Rendering, showInfoMessage, updateRendering } from "./rendering.js";
+import "./viewport_fix.js";
 import { Gamestate, saveGame, updateGamestate, resetTasks, calcTickRate } from "./simulation.js";
 
 // Browsers slow down or outright suspend timers while the page is in the background or the screen is off

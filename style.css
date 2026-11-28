@@ -76,6 +76,8 @@
 
     /* Space taken by fixed bars at the bottom of the screen */
     --bottom-bar-height: 0px;
+    /* How far above the real bottom of the screen "position: fixed; bottom: 0" lands; see viewport_fix.ts */
+    --fixed-bottom-gap: 0px;
 }
 
 /* MARK: Main areas
@@ -101,6 +103,7 @@ html {
 #background {
     position: fixed;
     inset: 0;
+    bottom: calc(-1 * var(--fixed-bottom-gap));
     z-index: -1;
     background: var(--page-background);
 }
@@ -795,7 +798,7 @@ button.disabled, button:disabled {
     flex-direction: column;
     top: 0;
     left: 0;
-    height: 100%;
+    height: calc(100% + var(--fixed-bottom-gap));
     width: 100%;
     text-align: center;
     justify-content: center;
@@ -1149,7 +1152,7 @@ footer {
     left: 50%;
     transform: translateX(-50%);
     width: min(var(--game-width), calc(100vw - (var(--standard-div-spacing) * 2) - var(--safe-left) - var(--safe-right)));
-    bottom: calc(var(--safe-bottom) + var(--bottom-bar-height));
+    bottom: calc(var(--safe-bottom) + var(--bottom-bar-height) - var(--fixed-bottom-gap));
     padding: 6px 0;
     background-color: transparent;
     pointer-events: none;
@@ -1431,7 +1434,7 @@ html.touch-bar-visible {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: calc(-1 * var(--fixed-bottom-gap));
     z-index: 998;
     display: flex;
     justify-content: center;
@@ -1485,7 +1488,7 @@ html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
         position: fixed;
         left: 0;
         right: 0;
-        bottom: calc(var(--bottom-bar-height) + var(--safe-bottom));
+        bottom: calc(var(--bottom-bar-height) + var(--safe-bottom) - var(--fixed-bottom-gap));
         z-index: 997;
         width: auto;
         max-height: 45dvh;
