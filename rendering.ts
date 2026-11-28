@@ -10,6 +10,7 @@ import { PRESTIGE_UNLOCKABLES, PRESTIGE_REPEATABLES, PrestigeRepeatableType, DIV
 import { CHANGELOG } from "./changelog.js";
 import { CREDITS } from "./credits.js";
 import { AWAKENING_DIVINE_SPARK_MULT, DEFIED_THE_GODS_SPARK_MULT } from "./simulation_constants.js";
+import { setupPressActions } from "./touch.js";
 
 // MARK: Helpers
 
@@ -386,14 +387,13 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
 
     const task_button = document.createElement("button");
     task_button.className = "task-button";
-    task_button.addEventListener("click", () => {
+    setupPressActions(task_button, () => {
         // We do this just via classes rather than the disabled propery
         // As Firefox would also disable right-clicking otherwise
         if (!task_button.classList.contains("disabled")) {
             clickTask(task); 
         }
-    });
-    task_button.addEventListener("contextmenu", (e) => { e.preventDefault(); toggleAutomation(task.task_definition); });
+    }, () => { toggleAutomation(task.task_definition); });
 
     const task_button_text = createChildElement(task_button, "span");
     task_button_text.textContent = task.task_definition.name;
@@ -855,7 +855,7 @@ function setupInfoTooltips() {
         let tooltip = `Items can be used to get bonuses that last until the next Energy Reset`;
         tooltip += `<br>The bonuses stack additively; 2 +100% results in 3x speed, not 4x`;
         tooltip += `<br>Bonuses to different Task types stack multiplicatively with one another`;
-        tooltip += `<br><br>Right-click to use all rather than just one`;
+        tooltip += `<br><br>Right-click (long-press on touch devices) to use all rather than just one`;
         
         tooltip += `<br><br>Current Skill bonuses:`;
 
@@ -967,8 +967,7 @@ function createItemDiv(item: ItemType, items_div: HTMLElement) {
     const count_text = createChildElement(button, "p");
     count_text.className = "item-count";
 
-    button.addEventListener("click", () => { clickItem(item, false); });
-    button.addEventListener("contextmenu", (e) => { e.preventDefault(); clickItem(item, true); });
+    setupPressActions(button, () => { clickItem(item, false); }, () => { clickItem(item, true); });
 
     setupTooltipStaticHeader(button, `${item_definition.name}`, () => `${item_definition.getTooltip()}`);
 
@@ -2227,7 +2226,7 @@ function setupAutomationControls() {
             tooltip += `<p class="disable-reason">Disabled due to the target Zone (${GAMESTATE.automation_end + 1}) not being higher than the current Zone (${GAMESTATE.current_zone + 1})</p>`;
         }
         tooltip += `Toggle between no automation, and automating Tasks until the specified Zone (${GAMESTATE.automation_end}) is reached`;
-        tooltip += "<br>Right-click Tasks to designate them as automated";
+        tooltip += "<br>Right-click (long-press on touch devices) Tasks to designate them as automated";
         tooltip += "<br>They'll be executed in the order you right-clicked them, as indicated by the number in their corner";
         tooltip += "<br><br>Hotkey: A";
 
@@ -2236,7 +2235,7 @@ function setupAutomationControls() {
 
     setupTooltip(zone_control, function () { return `Automate ${zone_control.textContent}`; }, function () {
         let tooltip = "Toggle between no automation, automating Tasks in the current zone";
-        tooltip += "<br>Right-click Tasks to designate them as automated";
+        tooltip += "<br>Right-click (long-press on touch devices) Tasks to designate them as automated";
         tooltip += "<br>They'll be executed in the order you right-clicked them, as indicated by the number in their corner";
         tooltip += "<br><br>Hotkey: Z";
 

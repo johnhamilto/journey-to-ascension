@@ -163,6 +163,18 @@ button.disabled {
 /* MARK: Common
 */
 
+/* Buttons with a long-press action: stop iOS from showing its own callout / selection UI */
+.task-button, .item-button {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.long-press-fired {
+    filter: brightness(1.35);
+}
+
 button:hover:not(.disabled):not(:disabled) {
     filter: brightness(1.1);
 }
