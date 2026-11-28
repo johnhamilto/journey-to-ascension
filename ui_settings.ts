@@ -12,6 +12,11 @@ export interface UiSettings {
     messages: MessageLevel;
     keep_awake: boolean;
     resume_automation: boolean;
+    last_automation_mode: "all" | "zone";
+    auto_reset: boolean;
+    // With automatic resets: how many runs to do without Auto Use Items between runs with it. 0 leaves Auto Use Items alone
+    auto_reset_prep_runs: number;
+    auto_reset_prep_runs_done: number;
     high_contrast: boolean;
     text_scale: number;
     reduce_motion: boolean;
@@ -27,6 +32,10 @@ function getDefaultUiSettings(): UiSettings {
         messages: "all",
         keep_awake: false,
         resume_automation: false,
+        last_automation_mode: "all",
+        auto_reset: false,
+        auto_reset_prep_runs: 0,
+        auto_reset_prep_runs_done: 0,
         high_contrast: false,
         text_scale: 1,
         reduce_motion: mediaMatches("(prefers-reduced-motion: reduce)"),
@@ -49,6 +58,10 @@ function loadUiSettings(): UiSettings {
             if (typeof data.messages === "string" && MESSAGE_LEVELS.includes(data.messages)) { settings.messages = data.messages; }
             if (typeof data.keep_awake === "boolean") { settings.keep_awake = data.keep_awake; }
             if (typeof data.resume_automation === "boolean") { settings.resume_automation = data.resume_automation; }
+            if (data.last_automation_mode === "all" || data.last_automation_mode === "zone") { settings.last_automation_mode = data.last_automation_mode; }
+            if (typeof data.auto_reset === "boolean") { settings.auto_reset = data.auto_reset; }
+            if (typeof data.auto_reset_prep_runs === "number" && data.auto_reset_prep_runs >= 0) { settings.auto_reset_prep_runs = Math.floor(data.auto_reset_prep_runs); }
+            if (typeof data.auto_reset_prep_runs_done === "number" && data.auto_reset_prep_runs_done >= 0) { settings.auto_reset_prep_runs_done = Math.floor(data.auto_reset_prep_runs_done); }
         }
     } catch (e) {
         console.log(e);

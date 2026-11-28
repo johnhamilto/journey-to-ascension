@@ -1204,6 +1204,32 @@ function recreatePerks() {
 
 // MARK: Energy reset
 
+// Every reset turns automation off; optionally start it right back up, in the mode the player last used
+function resumeAutomationIfWanted() {
+    if (!UI_SETTINGS.resume_automation || !hasPerk(PerkType.Amulet)) {
+        return;
+    }
+
+    if (UI_SETTINGS.last_automation_mode == "zone") {
+        setAutomationMode(AutomationMode.Zone);
+    } else if (GAMESTATE.current_zone < GAMESTATE.automation_end) {
+        setAutomationMode(AutomationMode.All);
+    }
+}
+
+function performEnergyReset() {
+    RENDERING.energy_reset_element.classList.add("hidden");
+    doEnergyReset();
+    resumeAutomationIfWanted();
+    if (shouldShowBossHint()) {
+        showHint("You've gotten to Zone 10 now without beating any Bosses.<br>Consider that it might be time to beat one up");
+        setHasGottenBossHint();
+    } else if (shouldShowPrepRunHint()) {
+        showHint("You've used Items for the past several runs.<br>Have you considered doing a run without using any Items, so you'll have more items for the next run?");
+        setHasGottenPrepRunHint();
+    }
+}
+
 function populateEnergyReset(energy_reset_div: HTMLElement) {
     const open_button = RENDERING.open_energy_reset_element;
 
@@ -1226,19 +1252,7 @@ function populateEnergyReset(energy_reset_div: HTMLElement) {
     const hasHadItemInheritance = hasPerk(PerkType.UnderstandingTheReset) || GAMESTATE.prestige_count > 0;
 
     function handleReset() {
-        energy_reset_div.classList.add("hidden");
-        doEnergyReset();
-        // Every reset turns automation off; optionally start the "To Zone" automation right back up
-        if (UI_SETTINGS.resume_automation && hasPerk(PerkType.Amulet) && GAMESTATE.current_zone < GAMESTATE.automation_end) {
-            setAutomationMode(AutomationMode.All);
-        }
-        if (shouldShowBossHint()) {
-            showHint("You've gotten to Zone 10 now without beating any Bosses.<br>Consider that it might be time to beat one up");
-            setHasGottenBossHint();
-        } else if (shouldShowPrepRunHint()) {
-            showHint("You've used Items for the past several runs.<br>Have you considered doing a run without using any Items, so you'll have more items for the next run?");
-            setHasGottenPrepRunHint();
-        }
+        performEnergyReset();
     }
 
     if (!GAMESTATE.is_in_energy_reset || !hasHadItemInheritance) {
@@ -1403,6 +1417,28 @@ function populateEndOfContent(end_of_content_div: HTMLElement) {
 }
 
 function updateGameOver() {
+    if (GAMESTATE.is_in_energy_reset && UI_SETTINGS.auto_reset) {
+        // Stands in for the choice the summary would've offered: a number of runs that save up Items, then one that uses them
+        let item_text = "";
+        const prep_runs = UI_SETTINGS.auto_reset_prep_runs;
+        if (prep_runs > 0 && hasPerk(PerkType.Amulet)) {
+            if (UI_SETTINGS.auto_reset_prep_runs_done >= prep_runs) {
+                GAMESTATE.auto_use_items = true;
+                UI_SETTINGS.auto_reset_prep_runs_done = 0;
+                item_text = "; using Items this run";
+            } else {
+                GAMESTATE.auto_use_items = false;
+                UI_SETTINGS.auto_reset_prep_runs_done += 1;
+                item_text = `; saving Items (run ${UI_SETTINGS.auto_reset_prep_runs_done} of ${prep_runs})`;
+            }
+            saveUiSettings();
+        }
+
+        // The summary that got skipped can still be opened with the button next to Settings
+        performEnergyReset();
+        showInfoMessage(`Did your ${formatOrdinal(GAMESTATE.energy_reset_count)} Energy Reset${item_text}`);
+    }
+
     const showing_energy_reset = !RENDERING.energy_reset_element.classList.contains("hidden") && !RENDERING.viewing_last_reset;
     if (!showing_energy_reset && GAMESTATE.is_in_energy_reset) {
         populateEnergyReset(RENDERING.energy_reset_element);
@@ -1882,9 +1918,34 @@ function setupDisplaySettings(settings_div: HTMLElement) {
 
     void updateWakeLock();
 
-    setupSetting("resume-automation", "Toggle Resuming Automation", "When on, the 'To Zone' Task Automation is switched back on after every Energy Reset, rather than you having to do so yourself<br>Requires the Perk that unlocks automation", () => {
+    setupSetting("resume-automation", "Toggle Resuming Automation", "When on, Task Automation is switched back on after every Energy Reset, in the mode you last used, rather than you having to do so yourself<br>Requires the Perk that unlocks automation", () => {
         UI_SETTINGS.resume_automation = !UI_SETTINGS.resume_automation;
     });
+
+    setupSetting("auto-reset", "Toggle Automatic Energy Resets", "When on, running out of Energy starts the next run right away, without showing the Energy Reset summary. The summary of the last run can still be opened with the button next to Settings<br>Together with resuming automation, this lets runs repeat without any input", () => {
+        UI_SETTINGS.auto_reset = !UI_SETTINGS.auto_reset;
+    });
+
+    const prep_runs_row = settings_div.querySelector<HTMLElement>("#prep-runs");
+    if (prep_runs_row) {
+        const { input } = createNumericInput(prep_runs_row, {
+            min: 0,
+            max: 99,
+            initialValue: UI_SETTINGS.auto_reset_prep_runs,
+            onChange: (value) => {
+                if (value != UI_SETTINGS.auto_reset_prep_runs) {
+                    UI_SETTINGS.auto_reset_prep_runs = value;
+                    UI_SETTINGS.auto_reset_prep_runs_done = 0;
+                    saveUiSettings();
+                }
+            },
+            ariaLabel: "Runs without Auto Use Items between runs with it"
+        });
+
+        const description = "Only applies with Auto-Reset on. Does this many runs with Auto Use Items off, to save up Items, then one run with it on, and so on<br>At 0, Auto Use Items is left the way you set it<br>Requires the Perk that unlocks automatic Item use";
+        setupTooltipStatic(prep_runs_row, "Runs Saving Items", description);
+        setupTooltipStatic(input, "Runs Saving Items", description);
+    }
 
     setupSetting("touch-bar-toggle", "Toggle Tap Mode Bar", "Shows a bar at the bottom of the screen for touch screens. It lets a tap act as a right-click (to automate Tasks or use all of an Item), or show the tooltip of whatever is tapped", () => {
         UI_SETTINGS.touch_bar = !UI_SETTINGS.touch_bar;
@@ -1902,6 +1963,7 @@ function updateSettingsDisplay() {
         ["messages-setting", `Messages: ${{ all: "All", fewer: "Fewer", off: "Off" }[UI_SETTINGS.messages]}`],
         ["keep-awake", UI_SETTINGS.keep_awake ? "Screen: Awake" : "Screen: Auto"],
         ["resume-automation", UI_SETTINGS.resume_automation ? "Auto-Resume: On" : "Auto-Resume: Off"],
+        ["auto-reset", UI_SETTINGS.auto_reset ? "Auto-Reset: On" : "Auto-Reset: Off"],
     ];
 
     for (const [id, text] of display_texts) {
@@ -1910,6 +1972,8 @@ function updateSettingsDisplay() {
             button.textContent = text;
         }
     }
+
+    settings_div.querySelector<HTMLElement>("#prep-runs")?.classList.toggle("hidden", !UI_SETTINGS.auto_reset);
 
     const manual_tooltips_button = settings_div.querySelector<HTMLElement>("#manual-tooltips");
     if (!manual_tooltips_button) {
@@ -2029,6 +2093,28 @@ function shouldShowMessage(type: EventType) {
         default:
             return true;
     }
+}
+
+// For messages that don't come from the simulation
+export function showInfoMessage(text: string) {
+    if (UI_SETTINGS.messages == "off") {
+        return;
+    }
+
+    const messages = RENDERING.messages_element;
+    const message_div = document.createElement("div");
+    message_div.className = "message";
+    message_div.textContent = text;
+    messages.insertBefore(message_div, messages.firstChild);
+
+    function dismiss() {
+        if (message_div.parentNode) {
+            message_div.parentNode.removeChild(message_div);
+        }
+    }
+
+    message_div.addEventListener("click", dismiss);
+    setTimeout(dismiss, MESSAGE_DURATION_MS);
 }
 
 function handleEvents() {
@@ -2300,6 +2386,9 @@ function toggleAutomationMode(mode: AutomationMode) {
         setAutomationMode(AutomationMode.Off);
     } else {
         setAutomationMode(mode);
+        // Remembered so automation can be resumed in the same mode after an Energy Reset
+        UI_SETTINGS.last_automation_mode = mode == AutomationMode.Zone ? "zone" : "all";
+        saveUiSettings();
     }
 
     setupControls();

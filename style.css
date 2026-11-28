@@ -1037,6 +1037,18 @@ div.prestige-purchase {
     justify-content: flex-start;
 }
 
+#settings #prep-runs {
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9em;
+    text-align: left;
+}
+
+#settings button.numeric-input-button {
+    width: 44px;
+    font-size: 0;
+}
+
 #settings h1 {
     margin: 8px 48px;
 }
