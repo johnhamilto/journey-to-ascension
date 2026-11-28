@@ -2,36 +2,69 @@
 */
 
 :root {
-    --element-background-color-darker: rgb(29, 87, 134);
-    --element-background-color: rgb(35, 108, 168);
-    --element-foreground-color: rgb(49, 144, 221);
-    --element-foreground-color-brighter: rgb(85, 177, 252);
+    color-scheme: dark;
+
+    /* Surfaces */
+    --page-background: #15181d;
+    --element-background-color-darker: #101216;
+    --element-background-color: #1f242c;
+    --panel-border-color: #323a46;
+    --overlay-backdrop-color: #000c;
+
+    /* Buttons and tiles */
+    --element-foreground-color: #2f3946;
+    --element-foreground-color-brighter: #3c4858;
+    --button-border: 1px solid #4a5667;
+    --button-text-color: #e8eaed;
+    --on-color: #2c6747;
+    --on-border-color: #6fcf97;
+    --disabled-background-color: #23282f;
+    --disabled-background-color-lighter: #23282f;
+    --disabled-text-color: #8a929d;
+    --disabled-border: 1px solid #323a46;
+
+    /* Text */
+    --default-text-color: #e8eaed;
+    --muted-text-color: #aab2bd;
+    --good-color: #6fcf97;
+    --caution-color: #e6d28a;
+    --warning-color: #e8b455;
+    --danger-color: #f08a8a;
+    --focus-color: #8ab4f8;
+
+    /* Task types: a button colour (with --task-text-color on top), and a text colour for use on dark surfaces */
+    --task-text-color: #fff;
+    --task-normal-color: #2c6747;
+    --task-travel-color: #2c5a8a;
+    --task-mandatory-color: #7a6420;
+    --task-boss-color: #8a3838;
+    --prestige-color: #663b90;
+    --prestige-color-brighter: #7648a4;
+    --prestige-unlock-bought-color: #2c6747;
+    --label-normal-color: #6fcf97;
+    --label-travel-color: #7fb4ea;
+    --label-mandatory-color: #e0c060;
+    --label-boss-color: #f08a8a;
+    --label-prestige-color: #c39bea;
+
+    /* Progress */
+    --track-color: #343c48;
+    --progress-bar-fill-color: #4fae7b;
+    --progress-bar-fill-warning-color: #d9a93a;
+
     --game-width: 1100px;
     --font-family: "Merriweather", Arial, sans-serif;
     --font-weight: 500;
     --default-border-radius: 8px;
-    --progress-bar-fill-color: #00BB00;
-    --progress-bar-fill-warning-color: #018101;
-    --prestige-unlock-bought-color: rgb(22, 196, 88);
-    --default-text-color: #000;
-    --disabled-background-color: #777;
-    --disabled-background-color-lighter: #999;
     --standard-div-spacing: 8px;
 
     --tooltip-line-height: 1.6;
     --tooltip-header-size: 1.25rem;
     --tooltip-subtitle-size: 1rem;
 
-    --tooltip-palette-text-primary: rgba(255, 255, 255, 0.7);
-    --tooltip-palette-surface: #000000BB;
-
-    --tooltip-palette-table-lines: rgba(255, 255, 255, 0.25);
-
-    --prestige-color: rgb(141, 23, 196);
-    --prestige-color-brighter: rgb(162, 54, 204);
-
-    --overlay-backdrop-color: #0008;
-    --page-background: linear-gradient(120deg, #102661, #8c386d);
+    --tooltip-palette-text-primary: #dfe3e8;
+    --tooltip-palette-surface: #0d0f12;
+    --tooltip-palette-table-lines: rgba(255, 255, 255, 0.18);
 
     --left-sidebar-width: 190px;
     --right-column-width: 338px;
@@ -61,7 +94,7 @@ html {
     text-size-adjust: 100%;
     touch-action: manipulation;
     /* Shown when overscrolling */
-    background: #102661;
+    background: var(--page-background);
 }
 
 /* The page background; a fixed element since iOS Safari doesn't handle fixed background attachments well */
@@ -143,12 +176,13 @@ body {
 }
 
 .low-energy .progress-fill {
+    background: var(--progress-bar-fill-warning-color);
     animation: low-energy-pulse 1s infinite alternate;
 }
 
 @keyframes low-energy-pulse {
-  from { box-shadow: inset 0 0 5px 3px #ecc74b; }
-  to   { box-shadow: inset 0 0 10px 5px var(--progress-bar-fill-warning-color); }
+  from { opacity: 1; }
+  to   { opacity: 0.55; }
 }
 
 #top-area {
@@ -157,6 +191,8 @@ body {
     display: flex;
     gap: var(--standard-div-spacing);
     background: var(--element-background-color);
+    border: 1px solid var(--panel-border-color);
+    border-top: none;
     border-radius: 0 0 var(--default-border-radius) var(--default-border-radius);
     position: sticky;
     top: 0;
@@ -172,20 +208,19 @@ button {
     outline: none;
     /* Matches the browser default at 100% text size, but follows the text size setting */
     font-size: 0.8333rem;
-    color: #000;
-
-    border-top: 2px solid #545454;
-    border-left: 2px solid #545454;
-    border-bottom: 2px solid black;
-    border-right: 2px solid black;
+    color: var(--button-text-color);
+    border: var(--button-border);
 }
 
-button.disabled {
-    border-left-color: rgba(123, 123, 123, 0.35);
-    border-top-color: rgba(123, 123, 123, 0.35);
-    border-right-color: rgba(60, 60, 60, 0.35);
-    border-bottom-color: rgba(60, 60, 60, 0.35);
-    color: rgba(16, 16, 16, 0.3);
+button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--focus-color);
+    outline-offset: 2px;
+}
+
+button.disabled, button:disabled {
+    background: var(--disabled-background-color);
+    color: var(--disabled-text-color);
+    border: var(--disabled-border);
 }
 
 #settings-area {
@@ -226,7 +261,7 @@ button.disabled {
 /* Only where hovering is possible; touch browsers otherwise leave the last tapped button looking hovered */
 @media (hover: hover) {
     button:hover:not(.disabled):not(:disabled) {
-        filter: brightness(1.1);
+        filter: brightness(1.15);
     }
 }
 
@@ -237,8 +272,11 @@ button.disabled {
 }
 
 .disabled {
-    color: #44444488;
-    opacity: 0.6;
+    color: var(--disabled-text-color);
+}
+
+.perk.disabled, .item-button.disabled .text {
+    opacity: 0.5;
 }
 
 .disabled .text {
@@ -255,6 +293,7 @@ button.disabled {
 .task {
     margin-bottom: var(--standard-div-spacing);
     background: var(--element-background-color);
+    border: 1px solid var(--panel-border-color);
     border-radius: var(--default-border-radius);
     padding: 5px;
     display: flex;
@@ -272,52 +311,42 @@ button.disabled {
 }
 
 .task .disabled {
-    background: linear-gradient(5deg, var(--disabled-background-color), var(--disabled-background-color-lighter));
-    opacity: 1.0;
+    background: var(--disabled-background-color);
+}
+
+.task button:not(.disabled) {
+    color: var(--task-text-color);
+    border-color: transparent;
 }
 
 .task.Normal button:not(.disabled) {
-    background: linear-gradient(5deg, rgb(22, 196, 88), rgb(53, 197, 101));
-}
-
-.tooltip .Normal {
-    color: rgb(22, 196, 88);
+    background: var(--task-normal-color);
 }
 
 .task.Travel button:not(.disabled) {
-    background: linear-gradient(5deg, rgb(23, 112, 196), rgb(54, 132, 204));
-}
-
-.tooltip .Travel {
-    color: rgb(23, 112, 196);
+    background: var(--task-travel-color);
 }
 
 .task.Mandatory button:not(.disabled) {
-    background: linear-gradient(5deg, rgb(224, 193, 68), rgb(220, 221, 130));
-}
-
-.tooltip .Mandatory {
-    color: rgb(224, 193, 68);
+    background: var(--task-mandatory-color);
 }
 
 .task.Boss button:not(.disabled) {
-    background: linear-gradient(5deg, rgb(214, 60, 60), rgb(236, 107, 107));
-}
-
-.tooltip .Boss {
-    color: rgb(214, 60, 60);
+    background: var(--task-boss-color);
 }
 
 .task.Prestige button:not(.disabled) {
-    background: linear-gradient(5deg, var(--prestige-color), var(--prestige-color-brighter));
+    background: var(--prestige-color);
 }
+
+.tooltip .Normal { color: var(--label-normal-color); }
+.tooltip .Travel { color: var(--label-travel-color); }
+.tooltip .Mandatory { color: var(--label-mandatory-color); }
+.tooltip .Boss { color: var(--label-boss-color); }
+.tooltip .Prestige { color: var(--label-prestige-color); }
 
 .prestige-glow {
     animation: prestige-glow 1s infinite alternate;
-}
-
-.tooltip .Prestige {
-    color: var(--prestige-color);
 }
 
 .task .indicator {
@@ -345,13 +374,13 @@ button.disabled {
 .task-rep {
     width: 22px;
     height: 22px;
-    background: #555;
+    background: var(--track-color);
     margin: 3px;
     border-radius: 5px;
 }
 
 .task-rep.finished {
-    background: #00BB00;
+    background: var(--progress-bar-fill-color);
 }
 
 .task-automation {
@@ -362,30 +391,31 @@ button.disabled {
 }
 
 .disable-reason {
-    color: red;
+    color: var(--danger-color);
 }
 
 .unlock {
     animation: unlock-glow 1s infinite alternate;
 }
 
+/* A ring that pulses, rather than a blurry glow */
 @keyframes prestige-glow {
     from {
-        box-shadow: 0 0 5px 5px rgba(166, 52, 219, 0.6);
+        box-shadow: 0 0 0 1px var(--label-prestige-color);
     }
 
     to {
-        box-shadow: 0 0 15px 8px rgba(166, 52, 219, 0.9);
+        box-shadow: 0 0 0 4px var(--label-prestige-color);
     }
 }
 
 @keyframes unlock-glow {
     from {
-        box-shadow: 0 0 8px 2px rgba(52, 219, 66, 0.6);
+        box-shadow: 0 0 0 1px var(--label-normal-color);
     }
 
     to {
-        box-shadow: 0 0 12px 4px rgba(52, 219, 66, 0.9);
+        box-shadow: 0 0 0 4px var(--label-normal-color);
     }
 }
 
@@ -408,6 +438,8 @@ button.disabled {
 .skills-used-text {
     margin-top: 2px;
     margin-bottom: 2px;
+    color: var(--muted-text-color);
+    font-size: 0.9em;
 }
 
 /* MARK: Sidebars
@@ -423,6 +455,7 @@ button.disabled {
     width: 100%;
     text-align: center;
     background: var(--element-background-color);
+    border: 1px solid var(--panel-border-color);
     border-radius: var(--default-border-radius);
     padding: 5px;
     box-sizing: border-box;
@@ -443,6 +476,7 @@ button.disabled {
 .sidebar-section {
     position: relative;
     background: var(--element-background-color);
+    border: 1px solid var(--panel-border-color);
     border-radius: var(--default-border-radius);
     padding: 5px;
 }
@@ -464,6 +498,7 @@ button.disabled {
     text-align: center;
     border-radius: var(--default-border-radius);
     background: var(--element-foreground-color);
+    border: var(--button-border);
 }
 
 .section-info {
@@ -480,6 +515,7 @@ button.disabled {
 
     border-radius: 100px;
     border: 2px solid currentColor;
+    color: var(--muted-text-color);
 }
 
 #controls .element {
@@ -520,7 +556,13 @@ button.disabled {
 }
 
 .automation .on {
-    background-color: rgb(49, 221, 72);
+    background-color: var(--on-color);
+    border-color: var(--on-border-color);
+}
+
+.automation-text {
+    color: var(--muted-text-color);
+    margin-bottom: 4px;
 }
 
 /* MARK: Numeric Input
@@ -540,8 +582,9 @@ button.disabled {
     width: 100%;
     height: 100%;
     border-radius: var(--default-border-radius);
-    background: var(--element-foreground-color-brighter);
-    border: 1px solid #222;
+    background: var(--element-background-color-darker);
+    color: var(--button-text-color);
+    border: var(--button-border);
     padding: 4px 16px 4px 4px;
     text-align: center;
     outline: none;
@@ -552,6 +595,10 @@ button.disabled {
 }
 
 .numeric-input:focus {
+    background: var(--element-foreground-color);
+}
+
+.numeric-input-button.disabled {
     background: var(--element-foreground-color);
 }
 
@@ -618,11 +665,11 @@ button.disabled {
 }
 
 .numeric-input-increment::after {
-    border-bottom: 3px solid var(--text-color, #000);
+    border-bottom: 3px solid var(--button-text-color);
 }
 
 .numeric-input-decrement::after {
-    border-top: 3px solid var(--text-color, #000);
+    border-top: 3px solid var(--button-text-color);
 }
 
 /* MARK: Items
@@ -644,7 +691,7 @@ button.disabled {
     bottom: 0;
     right: 0;
     margin: 0;
-    background: rgba(0, 0, 0, 0.6);
+    background: rgba(0, 0, 0, 0.75);
     color: #FFF;
     padding: 1px 5px;
     border-radius: 5px;
@@ -739,10 +786,15 @@ button.end-of-content-button, button.dismiss {
 
 #open-prestige {
     background-color: var(--prestige-color);
+    color: var(--task-text-color);
+}
+
+button.do-prestige:not(:disabled) {
+    background-color: var(--prestige-color);
+    color: var(--task-text-color);
 }
 
 button.do-prestige {
-    background-color: var(--prestige-color);
     font-size: 2em;
 }
 
@@ -794,6 +846,7 @@ button.do-prestige {
 
 div.prestige-purchase {
     background-color: var(--prestige-unlock-bought-color);
+    color: var(--task-text-color);
     border-radius: var(--default-border-radius);
 }
 
@@ -853,7 +906,8 @@ div.prestige-purchase {
     color: var(--tooltip-palette-text-primary);
     margin-left: 5px;
     margin-right: 5px;
-    padding: 5px;
+    padding: 5px 8px;
+    border: 1px solid var(--panel-border-color);
     border-radius: var(--default-border-radius);
     z-index: 1000;
     max-width: calc(100vw - 10px);
@@ -907,33 +961,11 @@ div.prestige-purchase {
     font-size: 0.6em;
 }
 
-.tooltip .good {
-    color: green;
-}
-
-.tooltip .bad {
-    color: orange;
-}
-
-.tooltip .very-low {
-    color: green;
-}
-
-.tooltip .normal {
-    color: palegoldenrod;
-}
-
-.tooltip .high {
-    color: yellow;
-}
-
-.tooltip .very-high {
-    color: orange;
-}
-
-.tooltip .extreme {
-    color: red;
-}
+.tooltip .good, .tooltip .very-low { color: var(--good-color); }
+.tooltip .normal { color: var(--caution-color); }
+.tooltip .high { color: var(--caution-color); font-weight: bold; }
+.tooltip .bad, .tooltip .very-high { color: var(--warning-color); }
+.tooltip .extreme { color: var(--danger-color); font-weight: bold; }
 
 /* MARK: Progress bars
 */
@@ -942,7 +974,7 @@ div.prestige-purchase {
     position: relative;
     width: 100%;
     height: 10px;
-    background: #555;
+    background: var(--track-color);
     overflow: hidden;
     border-radius: 5px;
 }
@@ -958,6 +990,13 @@ div.prestige-purchase {
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
+    /* Its own backing, so it stays readable over both the filled and empty parts of the bar */
+    background: rgba(13, 15, 18, 0.85);
+    color: #fff;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 0.85em;
+    line-height: 1.2;
 }
 
 /* MARK: Settings
@@ -969,9 +1008,7 @@ div.prestige-purchase {
     align-items: center;
     background: var(--element-background-color);
     border-radius: var(--default-border-radius);
-    border: #000;
-    border-width: 2px;
-    border-style: solid;
+    border: 1px solid var(--panel-border-color);
     padding: 8px;
     display: flex;
     flex-direction: column;
@@ -1028,7 +1065,7 @@ div.prestige-purchase {
 }
 
 .error {
-    color: red;
+    color: var(--danger-color);
 }
 
 /* MARK: Credits
@@ -1058,7 +1095,8 @@ footer {
 }
 
 .message {
-    background: rgba(0, 0, 0, 0.25);
+    background: rgba(13, 15, 18, 0.92);
+    border: 1px solid var(--panel-border-color);
     color: #fff;
     margin: 3px 0;
     padding: 5px 10px;
@@ -1177,7 +1215,7 @@ footer {
         width: 44px;
         height: 44px;
         border-radius: var(--default-border-radius);
-        border: 1px solid #222;
+        border: var(--button-border);
     }
 
     .numeric-input-decrement {
@@ -1310,8 +1348,6 @@ html.touch-input button:disabled {
 }
 
 #tooltip.touch-placement {
-    /* Shown on top of other content rather than beside it, so needs to be more opaque to stay readable */
-    background-color: #000000F0;
     margin: 0;
     max-width: calc(100vw - 12px);
 }
@@ -1331,7 +1367,7 @@ html.touch-bar-visible {
     gap: 6px;
     padding: 6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
     background: var(--element-background-color-darker);
-    border-top: 2px solid #000;
+    border-top: 1px solid var(--panel-border-color);
 }
 
 #touch-bar button {
@@ -1344,17 +1380,19 @@ html.touch-bar-visible {
 }
 
 #touch-bar button.on {
-    background: rgb(49, 221, 72);
+    background: var(--on-color);
+    border-color: var(--on-border-color);
     font-weight: bold;
 }
 
 /* Make it hard to miss that taps currently don't do the usual thing */
 html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
-    background: #6a4a00;
+    background: #3d2f0a;
+    border-top-color: var(--warning-color);
 }
 
 html.tap-mode-alt .task-button, html.tap-mode-alt .item-button:not(:disabled) {
-    outline: 2px dashed #ffd84a;
+    outline: 2px dashed var(--warning-color);
     outline-offset: -2px;
 }
 
@@ -1368,106 +1406,75 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 
 /* Keep the cues the animations provided, just without the pulsing */
 html.reduce-motion .unlock {
-    box-shadow: 0 0 10px 3px rgba(52, 219, 66, 0.9);
+    box-shadow: 0 0 0 3px var(--label-normal-color);
 }
 
 html.reduce-motion .prestige-glow {
-    box-shadow: 0 0 10px 6px rgba(166, 52, 219, 0.9);
-}
-
-html.reduce-motion .low-energy .progress-fill {
-    box-shadow: inset 0 0 8px 4px #ecc74b;
+    box-shadow: 0 0 0 3px var(--label-prestige-color);
 }
 
 /* MARK: High contrast theme
 */
 
 html.high-contrast {
+    --page-background: #000;
     --element-background-color-darker: #000;
-    --element-background-color: #0d1117;
+    --element-background-color: #000;
+    --panel-border-color: #fff;
+    --overlay-backdrop-color: #000e;
+
     --element-foreground-color: #cfe6ff;
     --element-foreground-color-brighter: #fff;
-    --progress-bar-fill-color: #00dd00;
-    --progress-bar-fill-warning-color: #00a000;
-    --prestige-unlock-bought-color: rgb(60, 220, 120);
-    --default-text-color: #fff;
+    --button-border: 2px solid #fff;
+    --button-text-color: #000;
+    --on-color: #31dd48;
+    --on-border-color: #fff;
     --disabled-background-color: #2b2b2b;
     --disabled-background-color-lighter: #2b2b2b;
+    --disabled-text-color: #c8c8c8;
+    --disabled-border: 2px dashed #9a9a9a;
+
+    --default-text-color: #fff;
+    --muted-text-color: #fff;
+    --good-color: #5fdd5f;
+    --caution-color: #fff27a;
+    --warning-color: #ffb84a;
+    --danger-color: #ff8080;
+    --focus-color: #ffd800;
+
+    --task-text-color: #000;
+    --task-normal-color: rgb(53, 197, 101);
+    --task-travel-color: rgb(90, 170, 255);
+    --task-mandatory-color: rgb(224, 193, 68);
+    --task-boss-color: rgb(255, 125, 125);
+    --prestige-color: rgb(200, 140, 255);
+    --prestige-color-brighter: rgb(215, 170, 255);
+    --prestige-unlock-bought-color: rgb(53, 197, 101);
+    --label-normal-color: rgb(60, 220, 120);
+    --label-travel-color: rgb(110, 180, 255);
+    --label-mandatory-color: rgb(240, 210, 90);
+    --label-boss-color: rgb(255, 125, 125);
+    --label-prestige-color: rgb(215, 170, 255);
+
+    --track-color: #1c1c1c;
+    --progress-bar-fill-color: #00dd00;
+    --progress-bar-fill-warning-color: #ffb000;
 
     --tooltip-palette-text-primary: #fff;
     --tooltip-palette-surface: #000;
     --tooltip-palette-table-lines: rgba(255, 255, 255, 0.6);
-
-    --prestige-color: rgb(200, 140, 255);
-    --prestige-color-brighter: rgb(215, 170, 255);
-
-    --page-background: #000;
-    --overlay-backdrop-color: #000e;
-
-    background: #000;
 }
 
-html.high-contrast .sidebar-section,
-html.high-contrast .sidebar-item,
-html.high-contrast .task,
-html.high-contrast #top-area,
-html.high-contrast #tooltip,
-html.high-contrast .message {
-    border: 1px solid #fff;
-}
-
-html.high-contrast #tooltip.touch-placement {
-    background-color: #000;
-}
-
-html.high-contrast .overlay-box {
+html.high-contrast .task button:not(.disabled) {
     border-color: #fff;
-}
-
-html.high-contrast button {
-    border: 2px solid #fff;
-    color: #000;
 }
 
 html.high-contrast button:focus-visible,
 html.high-contrast input:focus-visible {
-    outline: 3px solid #ffd800;
-    outline-offset: 2px;
+    outline-width: 3px;
 }
-
-/* Disabled things: readable, and distinguished by a dashed border rather than by fading the text */
-html.high-contrast .disabled,
-html.high-contrast button:disabled,
-html.high-contrast button.disabled {
-    background: var(--disabled-background-color);
-    color: #c8c8c8;
-    border: 2px dashed #9a9a9a;
-    opacity: 1;
-}
-
-html.high-contrast .perk.disabled {
-    opacity: 0.6;
-}
-
-html.high-contrast .task.Travel button:not(.disabled) {
-    background: rgb(90, 170, 255);
-}
-
-html.high-contrast .task.Boss button:not(.disabled) {
-    background: rgb(255, 125, 125);
-}
-
-html.high-contrast .tooltip .Normal { color: rgb(60, 220, 120); }
-html.high-contrast .tooltip .Travel { color: rgb(110, 180, 255); }
-html.high-contrast .tooltip .Boss { color: rgb(255, 125, 125); }
-html.high-contrast .tooltip .good,
-html.high-contrast .tooltip .very-low { color: #5fdd5f; }
-html.high-contrast .tooltip .extreme,
-html.high-contrast .disable-reason,
-html.high-contrast .error { color: #ff7b7b; }
 
 html.high-contrast .progress-bar {
-    background: #1c1c1c;
     border: 1px solid #fff;
 }
 
@@ -1477,10 +1484,6 @@ html.high-contrast #energy .progress-bar {
 
 html.high-contrast .progress-value {
     background: #000;
-    color: #fff;
-    padding: 0 8px;
-    border-radius: 10px;
-    line-height: 1.15;
 }
 
 html.high-contrast .task-rep {
@@ -1489,28 +1492,16 @@ html.high-contrast .task-rep {
 }
 
 html.high-contrast .task-rep.finished {
-    background: #00dd00;
+    background: var(--progress-bar-fill-color);
 }
 
-html.high-contrast .item-button .item-count {
-    background: #000;
-}
-
-html.high-contrast div.prestige-purchase {
-    color: #000;
-}
-
-html.high-contrast .numeric-input {
-    color: #000;
-    border: 2px solid #fff;
-}
-
+html.high-contrast .item-button .item-count,
 html.high-contrast .message {
     background: #000;
 }
 
-html.high-contrast #touch-bar {
-    border-top-color: #fff;
+html.high-contrast .numeric-input {
+    background: #fff;
 }
 
 html.high-contrast.tap-mode-alt #touch-bar, html.high-contrast.tap-mode-info #touch-bar {

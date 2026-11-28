@@ -1,5 +1,7 @@
 # incremental-game
 
+This is an unofficial mobile-friendly fork of [Journey to Ascension](https://github.com/Meneth/journey-to-ascension) by Magne 'Meneth' Skjæran. All credit for the game goes to the original author; this fork only changes the interface (responsive layout, touch input, display options).
+
 To run locally:
 
 1. Install node.js: https://nodejs.org/en/download
