@@ -143,6 +143,9 @@
                     <button id="keep-awake"></button>
                 </div>
                 <div>
+                    <button id="resume-automation"></button>
+                </div>
+                <div>
                     <button id="save">Save</button>
                     <button id="load">Load</button>
                 </div>
@@ -175,9 +178,10 @@
     </footer>
 
     <div id="touch-bar" class="hidden" role="group" aria-label="What tapping does">
-        <button type="button">👆 Normal</button>
-        <button type="button">🤖 Automate / Use All</button>
-        <button type="button">ℹ Info</button>
+        <button type="button" class="tap-mode">👆 Normal</button>
+        <button type="button" class="tap-mode">🤖 Automate / Use All</button>
+        <button type="button" class="tap-mode">ℹ Info</button>
+        <button type="button" id="touch-bar-panel" aria-pressed="false">🎒 Items</button>
     </div>
 
     <div id="tooltip" class="tooltip hidden"></div>

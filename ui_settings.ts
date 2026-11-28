@@ -11,6 +11,7 @@ export const MESSAGE_LEVELS: MessageLevel[] = ["all", "fewer", "off"];
 export interface UiSettings {
     messages: MessageLevel;
     keep_awake: boolean;
+    resume_automation: boolean;
     high_contrast: boolean;
     text_scale: number;
     reduce_motion: boolean;
@@ -25,6 +26,7 @@ function getDefaultUiSettings(): UiSettings {
     return {
         messages: "all",
         keep_awake: false,
+        resume_automation: false,
         high_contrast: false,
         text_scale: 1,
         reduce_motion: mediaMatches("(prefers-reduced-motion: reduce)"),
@@ -46,6 +48,7 @@ function loadUiSettings(): UiSettings {
             if (typeof data.touch_bar === "boolean") { settings.touch_bar = data.touch_bar; }
             if (typeof data.messages === "string" && MESSAGE_LEVELS.includes(data.messages)) { settings.messages = data.messages; }
             if (typeof data.keep_awake === "boolean") { settings.keep_awake = data.keep_awake; }
+            if (typeof data.resume_automation === "boolean") { settings.resume_automation = data.resume_automation; }
         }
     } catch (e) {
         console.log(e);

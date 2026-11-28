@@ -424,14 +424,16 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
 
     const skillsUsed = document.createElement("p");
     skillsUsed.className = "skills-used-text";
-    let skillText = "Skills: ";
     const skillStrings: string[] = [];
     for (const skill of task.task_definition.skills) {
         const skill_definition = SKILL_DEFINITIONS[skill] as SkillDefinition;
         skillStrings.push(`${skill_definition.icon}${skill_definition.name}`);
     }
-    skillText += skillStrings.join(", ");
-    skillsUsed.textContent = skillText;
+    // The label is its own element so the compact phone layout can leave it out
+    const skills_label = createChildElement(skillsUsed, "span");
+    skills_label.className = "skills-used-label";
+    skills_label.textContent = "Skills: ";
+    skillsUsed.append(skillStrings.join(", "));
 
     if (task.task_definition.item != ItemType.Count) {
         const item_indicator = document.createElement("div");
@@ -1226,6 +1228,10 @@ function populateEnergyReset(energy_reset_div: HTMLElement) {
     function handleReset() {
         energy_reset_div.classList.add("hidden");
         doEnergyReset();
+        // Every reset turns automation off; optionally start the "To Zone" automation right back up
+        if (UI_SETTINGS.resume_automation && hasPerk(PerkType.Amulet) && GAMESTATE.current_zone < GAMESTATE.automation_end) {
+            setAutomationMode(AutomationMode.All);
+        }
         if (shouldShowBossHint()) {
             showHint("You've gotten to Zone 10 now without beating any Bosses.<br>Consider that it might be time to beat one up");
             setHasGottenBossHint();
@@ -1876,6 +1882,10 @@ function setupDisplaySettings(settings_div: HTMLElement) {
 
     void updateWakeLock();
 
+    setupSetting("resume-automation", "Toggle Resuming Automation", "When on, the 'To Zone' Task Automation is switched back on after every Energy Reset, rather than you having to do so yourself<br>Requires the Perk that unlocks automation", () => {
+        UI_SETTINGS.resume_automation = !UI_SETTINGS.resume_automation;
+    });
+
     setupSetting("touch-bar-toggle", "Toggle Tap Mode Bar", "Shows a bar at the bottom of the screen for touch screens. It lets a tap act as a right-click (to automate Tasks or use all of an Item), or show the tooltip of whatever is tapped", () => {
         UI_SETTINGS.touch_bar = !UI_SETTINGS.touch_bar;
     });
@@ -1891,6 +1901,7 @@ function updateSettingsDisplay() {
         ["touch-bar-toggle", UI_SETTINGS.touch_bar ? "Tap Bar: On" : "Tap Bar: Off"],
         ["messages-setting", `Messages: ${{ all: "All", fewer: "Fewer", off: "Off" }[UI_SETTINGS.messages]}`],
         ["keep-awake", UI_SETTINGS.keep_awake ? "Screen: Awake" : "Screen: Auto"],
+        ["resume-automation", UI_SETTINGS.resume_automation ? "Auto-Resume: On" : "Auto-Resume: Off"],
     ];
 
     for (const [id, text] of display_texts) {
@@ -2711,7 +2722,7 @@ function updateTouchBar() {
     }
 
     touch_bar.classList.toggle("hidden", !UI_SETTINGS.touch_bar);
-    touch_bar.querySelectorAll<HTMLElement>("button").forEach((button, index) => {
+    touch_bar.querySelectorAll<HTMLElement>("button.tap-mode").forEach((button, index) => {
         const selected = index == TAP_MODE;
         button.classList.toggle("on", selected);
         button.setAttribute("aria-pressed", selected ? "true" : "false");
@@ -2766,7 +2777,18 @@ function setupTouchInput() {
         return;
     }
 
-    touch_bar.querySelectorAll<HTMLElement>("button").forEach((button, index) => {
+    // Opens the Controls / Items / Perks column as a drawer, so it's reachable without scrolling past the Tasks
+    const panel_button = touch_bar.querySelector<HTMLElement>("#touch-bar-panel");
+    if (panel_button) {
+        panel_button.addEventListener("click", () => {
+            const open = root.classList.toggle("panel-open");
+            panel_button.classList.toggle("on", open);
+            panel_button.setAttribute("aria-pressed", open ? "true" : "false");
+            hideTooltip();
+        });
+    }
+
+    touch_bar.querySelectorAll<HTMLElement>("button.tap-mode").forEach((button, index) => {
         button.addEventListener("click", () => {
             // Tapping the active mode again goes back to normal
             TAP_MODE = (TAP_MODE == index) ? TapMode.Normal : index;
