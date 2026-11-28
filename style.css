@@ -1088,20 +1088,30 @@ footer {
     transform: translateX(-50%);
     width: min(var(--game-width), calc(100vw - (var(--standard-div-spacing) * 2) - var(--safe-left) - var(--safe-right)));
     bottom: calc(var(--safe-bottom) + var(--bottom-bar-height));
-    padding: 10px 0;
+    padding: 6px 0;
     background-color: transparent;
     pointer-events: none;
     z-index: 999;
 }
 
+#messages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+}
+
+/* Only as wide as their text, so they cover as little of the game as possible; click to dismiss */
 .message {
     background: rgba(13, 15, 18, 0.92);
     border: 1px solid var(--panel-border-color);
     color: #fff;
-    margin: 3px 0;
-    padding: 5px 10px;
+    max-width: 100%;
+    padding: 4px 10px;
     border-radius: var(--default-border-radius);
-    font-size: 0.9em;
+    font-size: 0.85em;
+    pointer-events: auto;
+    cursor: pointer;
 }
 
 /* MARK: Responsive

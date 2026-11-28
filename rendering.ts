@@ -11,7 +11,8 @@ import { CHANGELOG } from "./changelog.js";
 import { CREDITS } from "./credits.js";
 import { AWAKENING_DIVINE_SPARK_MULT, DEFIED_THE_GODS_SPARK_MULT } from "./simulation_constants.js";
 import { setupPressActions } from "./touch.js";
-import { applyUiSettings, saveUiSettings, TEXT_SCALES, UI_SETTINGS } from "./ui_settings.js";
+import { applyUiSettings, MESSAGE_LEVELS, saveUiSettings, TEXT_SCALES, UI_SETTINGS } from "./ui_settings.js";
+import { isWakeLockSupported, updateWakeLock } from "./wake_lock.js";
 import { FORK_NOTICE } from "./fork_info.js";
 
 // MARK: Helpers
@@ -708,7 +709,11 @@ function updateTaskRendering() {
             const button_text = task_element.querySelector<HTMLInputElement>(".task-button-text");
 
             if (button_text) {
-                button_text.textContent = (disabled_with_reason ? `🚫` : ``) + task.task_definition.name;
+                const new_text = (disabled_with_reason ? `🚫` : ``) + task.task_definition.name;
+                // Avoid touching the DOM every tick
+                if (button_text.textContent != new_text) {
+                    button_text.textContent = new_text;
+                }
             } else {
                 console.error("No task-button-text");
             }
@@ -1850,6 +1855,27 @@ function setupDisplaySettings(settings_div: HTMLElement) {
         UI_SETTINGS.reduce_motion = !UI_SETTINGS.reduce_motion;
     });
 
+    setupSetting("messages-setting", "Change Messages Shown", "Cycles between showing all messages, only the important ones (unlocks, Perks, new Zones, and Prestige), or none at all<br>Messages can also be dismissed by clicking them", () => {
+        const index = MESSAGE_LEVELS.indexOf(UI_SETTINGS.messages);
+        UI_SETTINGS.messages = MESSAGE_LEVELS[(index + 1) % MESSAGE_LEVELS.length] as typeof UI_SETTINGS.messages;
+        if (UI_SETTINGS.messages == "off") {
+            RENDERING.messages_element.innerHTML = "";
+            RENDERING.message_contexts.clear();
+        }
+    });
+
+    setupSetting("keep-awake", "Toggle Keeping the Screen Awake", "Stops the screen from dimming and locking while the game is open, so automation can keep running. Uses more battery", () => {
+        UI_SETTINGS.keep_awake = !UI_SETTINGS.keep_awake;
+        void updateWakeLock();
+    });
+
+    const keep_awake_button = settings_div.querySelector<HTMLElement>("#keep-awake");
+    if (keep_awake_button && !isWakeLockSupported()) {
+        keep_awake_button.classList.add("hidden");
+    }
+
+    void updateWakeLock();
+
     setupSetting("touch-bar-toggle", "Toggle Tap Mode Bar", "Shows a bar at the bottom of the screen for touch screens. It lets a tap act as a right-click (to automate Tasks or use all of an Item), or show the tooltip of whatever is tapped", () => {
         UI_SETTINGS.touch_bar = !UI_SETTINGS.touch_bar;
     });
@@ -1863,6 +1889,8 @@ function updateSettingsDisplay() {
         ["text-size", `Text Size: ${Math.round(UI_SETTINGS.text_scale * 100)}%`],
         ["reduce-motion", UI_SETTINGS.reduce_motion ? "Motion: Reduced" : "Motion: Full"],
         ["touch-bar-toggle", UI_SETTINGS.touch_bar ? "Tap Bar: On" : "Tap Bar: Off"],
+        ["messages-setting", `Messages: ${{ all: "All", fewer: "Fewer", off: "Off" }[UI_SETTINGS.messages]}`],
+        ["keep-awake", UI_SETTINGS.keep_awake ? "Screen: Awake" : "Screen: Auto"],
     ];
 
     for (const [id, text] of display_texts) {
@@ -1975,6 +2003,22 @@ function setupPersistence(settings_div: HTMLElement) {
 }
 
 // MARK: Events
+
+// The frequent, routine ones; as opposed to unlocks and milestones
+const ROUTINE_EVENTS = [EventType.SkillUp, EventType.UsedItem, EventType.UsedItems, EventType.UndidItem, EventType.SkippedTasks];
+const ROUTINE_MESSAGE_DURATION_MS = 3000;
+const MESSAGE_DURATION_MS = 5000;
+
+function shouldShowMessage(type: EventType) {
+    switch (UI_SETTINGS.messages) {
+        case "off":
+            return false;
+        case "fewer":
+            return !ROUTINE_EVENTS.includes(type);
+        default:
+            return true;
+    }
+}
 
 function handleEvents() {
     const events = GAMESTATE.popRenderEvents();
@@ -2171,6 +2215,11 @@ function handleEvents() {
                 break;
         }
 
+        // Only the message is optional; the handling above always has to happen
+        if (!shouldShowMessage(event.type)) {
+            continue;
+        }
+
         messages.insertBefore(message_div, message_to_replace ? message_to_replace : messages.firstChild);
         RENDERING.message_contexts.set(message_div, event);
 
@@ -2178,15 +2227,20 @@ function handleEvents() {
             removeMessage(message_to_replace);
         }
 
-        while (messages.children.length > 5) {
+        // Small screens don't have the room for a tall stack of messages
+        const max_messages = window.innerWidth < 600 ? 3 : 5;
+        while (messages.children.length > max_messages) {
             removeMessage(messages.lastElementChild as Element);
         }
 
-        setTimeout(() => {
+        function dismiss() {
             if (message_div.parentNode) {
                 removeMessage(message_div);
             }
-        }, 5000);
+        }
+
+        message_div.addEventListener("click", dismiss);
+        setTimeout(dismiss, ROUTINE_EVENTS.includes(event.type) ? ROUTINE_MESSAGE_DURATION_MS : MESSAGE_DURATION_MS);
     }
 }
 

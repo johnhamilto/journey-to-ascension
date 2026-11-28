@@ -5,7 +5,12 @@
 export const UI_SETTINGS_LOCATION = "journeyToAscensionUiSettings";
 export const TEXT_SCALES = [1, 1.15, 1.3];
 
+export type MessageLevel = "all" | "fewer" | "off";
+export const MESSAGE_LEVELS: MessageLevel[] = ["all", "fewer", "off"];
+
 export interface UiSettings {
+    messages: MessageLevel;
+    keep_awake: boolean;
     high_contrast: boolean;
     text_scale: number;
     reduce_motion: boolean;
@@ -18,6 +23,8 @@ function mediaMatches(query: string): boolean {
 
 function getDefaultUiSettings(): UiSettings {
     return {
+        messages: "all",
+        keep_awake: false,
         high_contrast: false,
         text_scale: 1,
         reduce_motion: mediaMatches("(prefers-reduced-motion: reduce)"),
@@ -37,6 +44,8 @@ function loadUiSettings(): UiSettings {
             if (typeof data.text_scale === "number" && TEXT_SCALES.includes(data.text_scale)) { settings.text_scale = data.text_scale; }
             if (typeof data.reduce_motion === "boolean") { settings.reduce_motion = data.reduce_motion; }
             if (typeof data.touch_bar === "boolean") { settings.touch_bar = data.touch_bar; }
+            if (typeof data.messages === "string" && MESSAGE_LEVELS.includes(data.messages)) { settings.messages = data.messages; }
+            if (typeof data.keep_awake === "boolean") { settings.keep_awake = data.keep_awake; }
         }
     } catch (e) {
         console.log(e);
