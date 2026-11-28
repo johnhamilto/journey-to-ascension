@@ -37,11 +37,15 @@ jobs:
         run: npm install
       - name: Build with Typescript
         run: npx tsc
+      - name: Collect site files
+        # Only what the site needs; uploading the whole checkout would include node_modules
+        run: |
+          mkdir _site
+          cp -r index.html style.css manifest.json *.png build _site/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
-          path: '.'
+          path: '_site'
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
