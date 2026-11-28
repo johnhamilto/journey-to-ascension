@@ -11,6 +11,8 @@ import { CHANGELOG } from "./changelog.js";
 import { CREDITS } from "./credits.js";
 import { AWAKENING_DIVINE_SPARK_MULT, DEFIED_THE_GODS_SPARK_MULT } from "./simulation_constants.js";
 import { setupPressActions } from "./touch.js";
+import { applyUiSettings, saveUiSettings, TEXT_SCALES, UI_SETTINGS } from "./ui_settings.js";
+import { FORK_NOTICE } from "./fork_info.js";
 
 // MARK: Helpers
 
@@ -388,6 +390,11 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
     const task_button = document.createElement("button");
     task_button.className = "task-button";
     setupPressActions(task_button, () => {
+        if (isAltTapMode()) {
+            toggleAutomation(task.task_definition);
+            return;
+        }
+
         // We do this just via classes rather than the disabled propery
         // As Firefox would also disable right-clicking otherwise
         if (!task_button.classList.contains("disabled")) {
@@ -824,12 +831,20 @@ function setupTooltip(element: ElementWithTooltip, header_callback: tooltipLambd
     element.generateTooltipHeader = header_callback;
     element.generateTooltipBody = body_callback;
     element.addEventListener("pointerenter", (event) => {
+        if (event.pointerType == "touch") {
+            return; // Touch has no hover; handled by taps instead, see setupTouchInput
+        }
+
         RENDERING.potential_tooltipped_element = element;
         if (!GAMESTATE.manual_tooltips || event.ctrlKey) {
             showTooltip(element);
         }
     });
-    element.addEventListener("pointerleave", () => {
+    element.addEventListener("pointerleave", (event) => {
+        if (event.pointerType == "touch") {
+            return;
+        }
+
         hideTooltip();
         RENDERING.potential_tooltipped_element = null;
     });
@@ -967,7 +982,7 @@ function createItemDiv(item: ItemType, items_div: HTMLElement) {
     const count_text = createChildElement(button, "p");
     count_text.className = "item-count";
 
-    setupPressActions(button, () => { clickItem(item, false); }, () => { clickItem(item, true); });
+    setupPressActions(button, () => { clickItem(item, isAltTapMode()); }, () => { clickItem(item, true); });
 
     setupTooltipStaticHeader(button, `${item_definition.name}`, () => `${item_definition.getTooltip()}`);
 
@@ -1798,11 +1813,64 @@ function setupSettings() {
         return "When using Task Autmation, this setting decides what to do if the next queued Task is blocked (E.G., too strong a Boss). Will either pause the automation, or keep running automated with the Task skipped";
     });
 
+    setupDisplaySettings(settings_div);
+
     updateSettingsDisplay();
+}
+
+function setupDisplaySettings(settings_div: HTMLElement) {
+    function setupSetting(id: string, header: string, description: string, on_click: () => void) {
+        const button = settings_div.querySelector<HTMLElement>(`#${id}`);
+        if (!button) {
+            console.error(`No ${id} button`);
+            return;
+        }
+
+        button.addEventListener("click", () => {
+            on_click();
+            saveUiSettings();
+            applyUiSettings();
+            updateTouchBar();
+            updateSettingsDisplay();
+        });
+
+        setupTooltipStatic(button, header, description);
+    }
+
+    setupSetting("high-contrast", "Toggle High Contrast", "Switches between the regular look and a dark theme with stronger text contrast and clearer borders", () => {
+        UI_SETTINGS.high_contrast = !UI_SETTINGS.high_contrast;
+    });
+
+    setupSetting("text-size", "Change Text Size", "Cycles through the available text sizes", () => {
+        const index = TEXT_SCALES.indexOf(UI_SETTINGS.text_scale);
+        UI_SETTINGS.text_scale = TEXT_SCALES[(index + 1) % TEXT_SCALES.length] as number;
+    });
+
+    setupSetting("reduce-motion", "Toggle Reduced Motion", "With reduced motion, glows and warnings are shown without pulsing, and progress bars don't animate", () => {
+        UI_SETTINGS.reduce_motion = !UI_SETTINGS.reduce_motion;
+    });
+
+    setupSetting("touch-bar-toggle", "Toggle Tap Mode Bar", "Shows a bar at the bottom of the screen for touch screens. It lets a tap act as a right-click (to automate Tasks or use all of an Item), or show the tooltip of whatever is tapped", () => {
+        UI_SETTINGS.touch_bar = !UI_SETTINGS.touch_bar;
+    });
 }
 
 function updateSettingsDisplay() {
     const settings_div = RENDERING.settings_element;
+
+    const display_texts: [string, string][] = [
+        ["high-contrast", UI_SETTINGS.high_contrast ? "Contrast: High" : "Contrast: Normal"],
+        ["text-size", `Text Size: ${Math.round(UI_SETTINGS.text_scale * 100)}%`],
+        ["reduce-motion", UI_SETTINGS.reduce_motion ? "Motion: Reduced" : "Motion: Full"],
+        ["touch-bar-toggle", UI_SETTINGS.touch_bar ? "Tap Bar: On" : "Tap Bar: Off"],
+    ];
+
+    for (const [id, text] of display_texts) {
+        const button = settings_div.querySelector<HTMLElement>(`#${id}`);
+        if (button) {
+            button.textContent = text;
+        }
+    }
 
     const manual_tooltips_button = settings_div.querySelector<HTMLElement>("#manual-tooltips");
     if (!manual_tooltips_button) {
@@ -2516,6 +2584,7 @@ function showCredits() {
 
     createChildElement(scroll_area, "h1").textContent = "Credits";
     createChildElement(scroll_area, "p").innerHTML = CREDITS;
+    createChildElement(scroll_area, "p").innerHTML = FORK_NOTICE;
 }
 
 // MARK: Hints
@@ -2559,6 +2628,141 @@ function showHint(text: string) {
 
         setupTooltipStatic(close_button, `Dismiss Hint`, ``);
     }
+}
+
+// MARK: Touch input
+
+enum TapMode {
+    Normal,
+    Alt, // Taps do what a right-click would
+    Info, // Taps show tooltips rather than doing anything
+}
+
+let TAP_MODE = TapMode.Normal;
+let LAST_POINTER_TYPE = "mouse";
+
+function isAltTapMode() {
+    return UI_SETTINGS.touch_bar && TAP_MODE == TapMode.Alt;
+}
+
+function isInfoTapMode() {
+    return UI_SETTINGS.touch_bar && TAP_MODE == TapMode.Info;
+}
+
+function updateTouchBar() {
+    const touch_bar = document.getElementById("touch-bar");
+    if (!touch_bar) {
+        console.error("No touch-bar");
+        return;
+    }
+
+    touch_bar.classList.toggle("hidden", !UI_SETTINGS.touch_bar);
+    touch_bar.querySelectorAll<HTMLElement>("button").forEach((button, index) => {
+        const selected = index == TAP_MODE;
+        button.classList.toggle("on", selected);
+        button.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    document.documentElement.classList.toggle("tap-mode-alt", isAltTapMode());
+    document.documentElement.classList.toggle("tap-mode-info", isInfoTapMode());
+}
+
+function findTooltippedElement(start: Element | null): ElementWithTooltip | null {
+    for (let element = start; element; element = element.parentElement) {
+        if ((element as ElementWithTooltip).generateTooltipHeader) {
+            return element as ElementWithTooltip;
+        }
+    }
+
+    return null;
+}
+
+// Disabled buttons don't receive clicks, so with touch input they're made click-through (see style.css)
+// and get looked up by position instead
+function findDisabledButtonAt(container: Element, x: number, y: number): Element | null {
+    for (const button of container.querySelectorAll("button:disabled")) {
+        const rect = button.getBoundingClientRect();
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+            return button;
+        }
+    }
+
+    return null;
+}
+
+function toggleStickyTooltip(element: ElementWithTooltip) {
+    if (RENDERING.tooltipped_element == element) {
+        hideTooltip();
+    } else {
+        showTooltip(element);
+    }
+}
+
+function setupTouchInput() {
+    const root = document.documentElement;
+    root.classList.toggle("touch-input", window.matchMedia("(pointer: coarse)").matches);
+
+    document.addEventListener("pointerdown", (event) => {
+        LAST_POINTER_TYPE = event.pointerType;
+        root.classList.toggle("touch-input", event.pointerType == "touch");
+    }, true);
+
+    const touch_bar = document.getElementById("touch-bar");
+    if (!touch_bar) {
+        console.error("No touch-bar");
+        return;
+    }
+
+    touch_bar.querySelectorAll<HTMLElement>("button").forEach((button, index) => {
+        button.addEventListener("click", () => {
+            // Tapping the active mode again goes back to normal
+            TAP_MODE = (TAP_MODE == index) ? TapMode.Normal : index;
+            hideTooltip();
+            updateTouchBar();
+        });
+    });
+    updateTouchBar();
+
+    // Tooltips are hover-based, which touch screens don't have. So with touch:
+    // - Tapping something that isn't a button shows its tooltip, until the next tap elsewhere
+    // - In Info mode, the same goes for buttons, instead of them doing their usual thing
+    document.addEventListener("click", (event) => {
+        const info_mode = isInfoTapMode();
+        if (LAST_POINTER_TYPE == "mouse" && !info_mode) {
+            return;
+        }
+
+        const target = event.target as Element;
+        if (touch_bar.contains(target)) {
+            return;
+        }
+
+        if (RENDERING.tooltip_element.contains(target)) {
+            hideTooltip();
+            return;
+        }
+
+        const disabled_button = findDisabledButtonAt(target, event.clientX, event.clientY);
+        const actual_target = disabled_button ?? target;
+        const tooltipped = findTooltippedElement(actual_target);
+        if (!tooltipped || !tooltipped.generateTooltipBody) {
+            hideTooltip();
+            return;
+        }
+
+        const control = disabled_button ? null : actual_target.closest("button, input");
+        if (control) {
+            // Buttons without anything to explain (E.G., Close) just always work
+            if (!info_mode || tooltipped.generateTooltipBody() == "") {
+                hideTooltip();
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+        }
+
+        toggleStickyTooltip(tooltipped);
+    }, true);
 }
 
 // MARK: Rendering
@@ -2665,6 +2869,7 @@ export class Rendering {
         setupOpenPrestige();
         setupOpenStats();
         setupItemUndo();
+        setupTouchInput();
     }
 
     public start() {
@@ -2759,6 +2964,33 @@ function showTooltip(element: ElementWithTooltip) {
     let x = (beyondHorizontalCenter ? elementRect.left : elementRect.right) + window.scrollX;
     let y = (beyondVerticalCenter ? elementRect.bottom : elementRect.top) + window.scrollY;
 
+    if (LAST_POINTER_TYPE == "touch" || window.innerWidth < 600) {
+        // Not enough room beside things on small screens, and a finger would cover it anyway
+        // So above or below the element instead, using as much width as needed
+        tooltip_element.classList.add("touch-placement");
+        tooltip_element.style.left = "0px";
+        tooltip_element.style.top = "0px";
+        tooltip_element.classList.remove("hidden");
+
+        const margin = 6;
+        const viewport_width = document.documentElement.clientWidth;
+        const tooltip_rect = tooltip_element.getBoundingClientRect();
+        const space_below = window.innerHeight - elementRect.bottom;
+        const space_above = elementRect.top;
+        const below = tooltip_rect.height + margin <= space_below || space_below >= space_above;
+
+        let left = elementRect.left + elementRect.width / 2 - tooltip_rect.width / 2;
+        left = Math.max(margin, Math.min(left, viewport_width - margin - tooltip_rect.width));
+        let top = below ? elementRect.bottom + margin : elementRect.top - margin - tooltip_rect.height;
+        top = Math.max(margin, top);
+
+        tooltip_element.style.left = (left + window.scrollX) + "px";
+        tooltip_element.style.top = (top + window.scrollY) + "px";
+        return;
+    }
+
+    tooltip_element.classList.remove("touch-placement");
+
     // Energy element covers basically full width so needs its own logic to look good
     if (element.id == "energy") {
         x = elementRect.left + window.scrollX;
@@ -2792,6 +3024,11 @@ export function updateRendering() {
     updateExtraStats();
     updateItems();
     updateGameOver();
+
+    // Tooltips shown by tapping stay up, so make sure they don't outlive their element
+    if (RENDERING.tooltipped_element && !RENDERING.tooltipped_element.isConnected) {
+        hideTooltip();
+    }
 
     if (RENDERING.queued_update_tooltip) {
         RENDERING.queued_update_tooltip = false;

@@ -29,6 +29,20 @@
 
     --prestige-color: rgb(141, 23, 196);
     --prestige-color-brighter: rgb(162, 54, 204);
+
+    --overlay-backdrop-color: #0008;
+    --page-background: linear-gradient(120deg, #102661, #8c386d);
+
+    --left-sidebar-width: 190px;
+    --right-column-width: 338px;
+
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+
+    /* Space taken by fixed bars at the bottom of the screen */
+    --bottom-bar-height: 0px;
 }
 
 /* MARK: Main areas
@@ -41,11 +55,31 @@
     -moz-box-sizing: border-box;
 }
 
+html {
+    /* Stops iOS from inflating text in landscape, and disables double-tap zoom (pinch zoom still works) */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+    /* Shown when overscrolling */
+    background: #102661;
+}
+
+/* The page background; a fixed element since iOS Safari doesn't handle fixed background attachments well */
+#background {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--page-background);
+}
+
 body {
     color: var(--default-text-color);
     margin: var(--standard-div-spacing);
+    /* Keep clear of notches, rounded corners, and the home indicator */
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
     min-height: calc(100vh - (var(--standard-div-spacing) * 2));
-    background: linear-gradient(120deg, #102661, #8c386d) fixed;
+    min-height: calc(100dvh - (var(--standard-div-spacing) * 2));
+    padding-bottom: calc(var(--safe-bottom) + var(--bottom-bar-height));
 
     user-select: none;          /* Standard syntax */
     -webkit-user-select: none;  /* Safari */
@@ -54,32 +88,40 @@ body {
 }
 
 #game-area {
-    width: var(--game-width);
+    width: 100%;
+    max-width: var(--game-width);
     margin: 0 auto;
     display: flex;
     gap: var(--standard-div-spacing);
 }
 
 #main-area {
-    width: 900px;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--standard-div-spacing);
 }
 
 #left-sidebar {
-    width: 190px;
+    flex: 0 0 var(--left-sidebar-width);
+    width: var(--left-sidebar-width);
 }
 
 #play-area {
     display: flex;
-    margin-top: 30px;
+    gap: var(--standard-div-spacing);
 }
 
 #left-column {
-    width: 554px;
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 #right-column {
-    width: 338px;
-    margin-left: var(--standard-div-spacing);
+    flex: 0 0 var(--right-column-width);
+    width: var(--right-column-width);
+    min-width: 0;
 }
 
 #zone {
@@ -110,21 +152,27 @@ body {
 }
 
 #top-area {
-    width: 900px;
+    /* Comes last in the DOM so it paints on top; order puts it first visually */
+    order: -1;
     display: flex;
     gap: var(--standard-div-spacing);
     background: var(--element-background-color);
-    border-radius: var(--default-border-radius);
-    position: fixed;
-    top: -8px;
+    border-radius: 0 0 var(--default-border-radius) var(--default-border-radius);
+    position: sticky;
+    top: 0;
+    /* Sits flush with the top edge of the screen, covering the body margin and any notch */
+    margin-top: calc(-1 * (var(--standard-div-spacing) + var(--safe-top)));
     padding: 5px;
-    padding-top: 13px;
+    padding-top: calc(5px + var(--safe-top));
 }
 
 button {
     border-radius: var(--default-border-radius);
     background: var(--element-foreground-color);
     outline: none;
+    /* Matches the browser default at 100% text size, but follows the text size setting */
+    font-size: 0.8333rem;
+    color: #000;
 
     border-top: 2px solid #545454;
     border-left: 2px solid #545454;
@@ -175,8 +223,17 @@ button.disabled {
     filter: brightness(1.35);
 }
 
-button:hover:not(.disabled):not(:disabled) {
-    filter: brightness(1.1);
+/* Only where hovering is possible; touch browsers otherwise leave the last tapped button looking hovered */
+@media (hover: hover) {
+    button:hover:not(.disabled):not(:disabled) {
+        filter: brightness(1.1);
+    }
+}
+
+@media (hover: none) {
+    button:active:not(.disabled):not(:disabled) {
+        filter: brightness(0.85);
+    }
 }
 
 .disabled {
@@ -207,7 +264,7 @@ button:hover:not(.disabled):not(:disabled) {
 .task button {
     position: relative;
     width: 50%;
-    height: 32px;
+    min-height: 32px;
     display: flex;
     align-items: center;
     border-radius: var(--default-border-radius);
@@ -279,7 +336,9 @@ button:hover:not(.disabled):not(:disabled) {
 .task-reps {
     width: 60%;
     display: flex;
+    flex-wrap: wrap;
     margin-left: 3px;
+    margin-bottom: 5px;
     align-items: center;
 }
 
@@ -420,12 +479,15 @@ button:hover:not(.disabled):not(:disabled) {
     justify-content: center;
 
     border-radius: 100px;
-    border: 2px solid #000;
+    border: 2px solid currentColor;
 }
 
 #controls .element {
     width: 64px;
-    height: 64px;
+    min-height: 64px;
+    height: auto;
+    padding: 2px;
+    overflow-wrap: anywhere;
 }
 
 .controls-row {
@@ -453,8 +515,8 @@ button:hover:not(.disabled):not(:disabled) {
 }
 
 #controls .automation button:not(.numeric-input-button) {
-    width: 68px;
-    height: 44px;
+    min-width: 68px;
+    min-height: 44px;
 }
 
 .automation .on {
@@ -615,7 +677,7 @@ button:hover:not(.disabled):not(:disabled) {
 }
 
 .confirmation {
-    height: 250px;
+    min-height: 250px;
     width: 400px;
 
     flex-direction: column;
@@ -642,8 +704,10 @@ button:hover:not(.disabled):not(:disabled) {
     justify-content: center;
     align-items: center;
     color: white;
+    padding: calc(var(--standard-div-spacing) + var(--safe-top)) calc(var(--standard-div-spacing) + var(--safe-right)) calc(var(--standard-div-spacing) + var(--safe-bottom) + var(--bottom-bar-height)) calc(var(--standard-div-spacing) + var(--safe-left));
+    overflow-y: auto;
 
-    background: #0008;
+    background: var(--overlay-backdrop-color);
 }
 
 #end-of-content-box {
@@ -662,6 +726,7 @@ button.end-of-content-button, button.dismiss {
 
 #game-over-overlay button.dismiss {
     width: 370px;
+    max-width: 100%;
     margin: 3px;
 }
 
@@ -685,6 +750,7 @@ button.do-prestige {
     position: relative;
     height: 730px;
     width: 590px;
+    max-height: 100%;
     padding: 0;
     
     scrollbar-color: var(--element-foreground-color) var(--element-foreground-color-brighter); /* Firefox */
@@ -738,6 +804,7 @@ div.prestige-purchase {
 
 .prestige-purchases {
     display: flex;
+    flex-wrap: wrap;
     gap: 5px;
     align-items: center;
     justify-content: center;
@@ -756,7 +823,8 @@ div.prestige-purchase {
     text-align: center;
 
     border-radius: 100px;
-    border: 2px solid #000;
+    border: 2px solid currentColor;
+    flex-shrink: 0;
 }
 
 /* MARK: Stats
@@ -766,6 +834,7 @@ div.prestige-purchase {
     position: relative;
     height: 730px;
     width: 530px;
+    max-height: 100%;
     padding: 0;
     
     scrollbar-color: var(--element-foreground-color) var(--element-foreground-color-brighter); /* Firefox */
@@ -787,6 +856,7 @@ div.prestige-purchase {
     padding: 5px;
     border-radius: var(--default-border-radius);
     z-index: 1000;
+    max-width: calc(100vw - 10px);
 }
 
 #tooltip h3 {
@@ -808,7 +878,7 @@ div.prestige-purchase {
 }
 
 .tooltip>.simple-table {
-    min-width: 350px;
+    min-width: min(350px, 100%);
 }
 
 .simple-table {
@@ -907,11 +977,36 @@ div.prestige-purchase {
     flex-direction: column;
     color: var(--default-text-color);
     gap: var(--standard-div-spacing);
+    max-width: 100%;
+    max-height: 100%;
+    flex-shrink: 0;
 }
 
 #settings button:not(.close) {
-    width: 120px;
+    width: 140px;
+    min-height: 44px;
     font-size: 1.2em;
+}
+
+#settings > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+}
+
+#settings {
+    overflow-y: auto;
+    justify-content: flex-start;
+}
+
+#settings h1 {
+    margin: 8px 48px;
+}
+
+#credits-box a {
+    color: inherit;
+    overflow-wrap: anywhere;
 }
 
 /* MARK: Changelog
@@ -921,6 +1016,7 @@ div.prestige-purchase {
     position: relative;
     height: 730px;
     width: 800px;
+    max-height: 100%;
     padding: 0;
     
     scrollbar-color: var(--element-foreground-color) var(--element-foreground-color-brighter); /* Firefox */
@@ -951,10 +1047,10 @@ div.prestige-purchase {
 footer {
     text-align: center;
     position: fixed;
-    bottom: 0;
     left: 50%;
     transform: translateX(-50%);
-    width: var(--game-width);
+    width: min(var(--game-width), calc(100vw - (var(--standard-div-spacing) * 2) - var(--safe-left) - var(--safe-right)));
+    bottom: calc(var(--safe-bottom) + var(--bottom-bar-height));
     padding: 10px 0;
     background-color: transparent;
     pointer-events: none;
@@ -968,4 +1064,455 @@ footer {
     padding: 5px 10px;
     border-radius: var(--default-border-radius);
     font-size: 0.9em;
+}
+
+/* MARK: Responsive
+*/
+
+/* Touch-sized targets (44px minimum), for touch screens and for narrow windows */
+@media (pointer: coarse), (max-width: 900px) {
+    .task button {
+        min-height: 44px;
+        flex-shrink: 0;
+    }
+
+    .task-upper {
+        align-items: center;
+    }
+
+    .task-reps {
+        flex: 1 1 0;
+        min-width: 0;
+        width: auto;
+    }
+
+    #item-undo, #artifact-undo {
+        position: static;
+        height: 44px;
+        min-width: 64px;
+        margin-left: auto;
+    }
+
+    /* Header row of each section: name, then Undo, then the info icon */
+    .sidebar-section:has(> .section-info) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .sidebar-section > .section-name {
+        flex: 1 1 auto;
+    }
+
+    .sidebar-section > .elements-list {
+        flex: 0 0 100%;
+    }
+
+    .section-info {
+        position: relative;
+        top: auto;
+        right: auto;
+        width: 32px;
+        height: 32px;
+        margin: 6px;
+        flex-shrink: 0;
+    }
+
+    /* Extends the tappable area to 44px without making the icon itself bigger */
+    .section-info::after, .divine-spark-info::after {
+        content: "";
+        position: absolute;
+        inset: -8px;
+    }
+
+    .divine-spark-info {
+        position: relative;
+        width: 32px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .close {
+        width: 44px;
+        height: 44px;
+    }
+
+    .full-screen-overlay button {
+        min-height: 44px;
+    }
+
+    .confirmation-buttons button {
+        min-width: 100px;
+    }
+
+    .skill, #attunement, #power {
+        min-height: 44px;
+    }
+
+    /* Numeric input: [-] [value] [+] with full-size buttons instead of the tiny spinner arrows */
+    .numeric-input-wrapper {
+        width: auto;
+        height: 44px;
+        align-items: stretch;
+        gap: 2px;
+        cursor: auto;
+    }
+
+    .numeric-input {
+        width: 48px;
+        padding: 4px;
+        order: 1;
+        /* iOS Safari zooms the page when focusing an input with text smaller than 16px */
+        font-size: 16px;
+    }
+
+    .numeric-input-buttons {
+        display: contents;
+    }
+
+    .numeric-input-button {
+        width: 44px;
+        height: 44px;
+        border-radius: var(--default-border-radius);
+        border: 1px solid #222;
+    }
+
+    .numeric-input-decrement {
+        order: 0;
+    }
+
+    .numeric-input-increment {
+        order: 2;
+    }
+
+    .numeric-input-increment::after,
+    .numeric-input-decrement::after {
+        border-left-width: 7px;
+        border-right-width: 7px;
+    }
+
+    .numeric-input-increment::after {
+        border-bottom-width: 9px;
+    }
+
+    .numeric-input-decrement::after {
+        border-top-width: 9px;
+    }
+
+    .automation-controls {
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .numeric-input-wrapper {
+        margin: 0;
+    }
+}
+
+/* Compact: the left sidebar is split into a button row above the play area, and the Skills below it */
+@media (max-width: 900px) {
+    #game-area {
+        flex-wrap: wrap;
+    }
+
+    #left-sidebar, #main-area {
+        display: contents;
+    }
+
+    #top-area {
+        order: 0;
+        flex: 0 0 100%;
+    }
+
+    #settings-area, #open-stats, #open-prestige {
+        order: 1;
+        flex: 1 1 30%;
+        width: auto;
+        min-height: 48px;
+    }
+
+    #open-prestige h2 {
+        margin: 4px 0;
+        font-size: 1.1em;
+    }
+
+    #play-area {
+        order: 2;
+        flex: 0 0 100%;
+        min-width: 0;
+    }
+
+    #attunement, #power {
+        order: 3;
+        flex: 1 1 40%;
+        align-items: center;
+        padding: 5px 10px;
+    }
+
+    #skills {
+        order: 4;
+        flex: 0 0 100%;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    #right-column {
+        flex: 0 0 clamp(240px, 40%, var(--right-column-width));
+        width: auto;
+    }
+
+    .stat-section {
+        width: 100%;
+    }
+
+    .changelog-entry {
+        width: 100%;
+    }
+}
+
+/* Narrow (phones in portrait): everything in a single column */
+@media (max-width: 599px) {
+    #play-area {
+        flex-direction: column;
+    }
+
+    #right-column {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
+    .task-rep {
+        width: 18px;
+        height: 18px;
+        margin: 2px;
+    }
+
+    .prestige-purchase {
+        width: calc(50% - 5px);
+        min-height: 90px;
+        height: auto;
+    }
+
+    #controls .element {
+        width: 72px;
+    }
+}
+
+/* MARK: Touch
+*/
+
+/* Disabled buttons swallow taps entirely; this lets taps through so their tooltips can still be shown */
+html.touch-input button:disabled {
+    pointer-events: none;
+}
+
+#tooltip.touch-placement {
+    /* Shown on top of other content rather than beside it, so needs to be more opaque to stay readable */
+    background-color: #000000F0;
+    margin: 0;
+    max-width: calc(100vw - 12px);
+}
+
+html.touch-bar-visible {
+    --bottom-bar-height: 56px;
+}
+
+#touch-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 998;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
+    background: var(--element-background-color-darker);
+    border-top: 2px solid #000;
+}
+
+#touch-bar button {
+    flex: 1 1 0;
+    max-width: 240px;
+    height: 44px;
+    padding: 0 4px;
+    font-size: 0.8rem;
+    line-height: 1.1;
+}
+
+#touch-bar button.on {
+    background: rgb(49, 221, 72);
+    font-weight: bold;
+}
+
+/* Make it hard to miss that taps currently don't do the usual thing */
+html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
+    background: #6a4a00;
+}
+
+html.tap-mode-alt .task-button, html.tap-mode-alt .item-button:not(:disabled) {
+    outline: 2px dashed #ffd84a;
+    outline-offset: -2px;
+}
+
+/* MARK: Reduced motion
+*/
+
+html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* Keep the cues the animations provided, just without the pulsing */
+html.reduce-motion .unlock {
+    box-shadow: 0 0 10px 3px rgba(52, 219, 66, 0.9);
+}
+
+html.reduce-motion .prestige-glow {
+    box-shadow: 0 0 10px 6px rgba(166, 52, 219, 0.9);
+}
+
+html.reduce-motion .low-energy .progress-fill {
+    box-shadow: inset 0 0 8px 4px #ecc74b;
+}
+
+/* MARK: High contrast theme
+*/
+
+html.high-contrast {
+    --element-background-color-darker: #000;
+    --element-background-color: #0d1117;
+    --element-foreground-color: #cfe6ff;
+    --element-foreground-color-brighter: #fff;
+    --progress-bar-fill-color: #00dd00;
+    --progress-bar-fill-warning-color: #00a000;
+    --prestige-unlock-bought-color: rgb(60, 220, 120);
+    --default-text-color: #fff;
+    --disabled-background-color: #2b2b2b;
+    --disabled-background-color-lighter: #2b2b2b;
+
+    --tooltip-palette-text-primary: #fff;
+    --tooltip-palette-surface: #000;
+    --tooltip-palette-table-lines: rgba(255, 255, 255, 0.6);
+
+    --prestige-color: rgb(200, 140, 255);
+    --prestige-color-brighter: rgb(215, 170, 255);
+
+    --page-background: #000;
+    --overlay-backdrop-color: #000e;
+
+    background: #000;
+}
+
+html.high-contrast .sidebar-section,
+html.high-contrast .sidebar-item,
+html.high-contrast .task,
+html.high-contrast #top-area,
+html.high-contrast #tooltip,
+html.high-contrast .message {
+    border: 1px solid #fff;
+}
+
+html.high-contrast #tooltip.touch-placement {
+    background-color: #000;
+}
+
+html.high-contrast .overlay-box {
+    border-color: #fff;
+}
+
+html.high-contrast button {
+    border: 2px solid #fff;
+    color: #000;
+}
+
+html.high-contrast button:focus-visible,
+html.high-contrast input:focus-visible {
+    outline: 3px solid #ffd800;
+    outline-offset: 2px;
+}
+
+/* Disabled things: readable, and distinguished by a dashed border rather than by fading the text */
+html.high-contrast .disabled,
+html.high-contrast button:disabled,
+html.high-contrast button.disabled {
+    background: var(--disabled-background-color);
+    color: #c8c8c8;
+    border: 2px dashed #9a9a9a;
+    opacity: 1;
+}
+
+html.high-contrast .perk.disabled {
+    opacity: 0.6;
+}
+
+html.high-contrast .task.Travel button:not(.disabled) {
+    background: rgb(90, 170, 255);
+}
+
+html.high-contrast .task.Boss button:not(.disabled) {
+    background: rgb(255, 125, 125);
+}
+
+html.high-contrast .tooltip .Normal { color: rgb(60, 220, 120); }
+html.high-contrast .tooltip .Travel { color: rgb(110, 180, 255); }
+html.high-contrast .tooltip .Boss { color: rgb(255, 125, 125); }
+html.high-contrast .tooltip .good,
+html.high-contrast .tooltip .very-low { color: #5fdd5f; }
+html.high-contrast .tooltip .extreme,
+html.high-contrast .disable-reason,
+html.high-contrast .error { color: #ff7b7b; }
+
+html.high-contrast .progress-bar {
+    background: #1c1c1c;
+    border: 1px solid #fff;
+}
+
+html.high-contrast #energy .progress-bar {
+    height: 22px;
+}
+
+html.high-contrast .progress-value {
+    background: #000;
+    color: #fff;
+    padding: 0 8px;
+    border-radius: 10px;
+    line-height: 1.15;
+}
+
+html.high-contrast .task-rep {
+    background: transparent;
+    border: 2px solid #fff;
+}
+
+html.high-contrast .task-rep.finished {
+    background: #00dd00;
+}
+
+html.high-contrast .item-button .item-count {
+    background: #000;
+}
+
+html.high-contrast div.prestige-purchase {
+    color: #000;
+}
+
+html.high-contrast .numeric-input {
+    color: #000;
+    border: 2px solid #fff;
+}
+
+html.high-contrast .message {
+    background: #000;
+}
+
+html.high-contrast #touch-bar {
+    border-top-color: #fff;
+}
+
+html.high-contrast.tap-mode-alt #touch-bar, html.high-contrast.tap-mode-info #touch-bar {
+    background: #4d3600;
 }

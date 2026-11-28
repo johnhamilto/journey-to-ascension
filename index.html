@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Journey to Ascension</title>
     <meta name="author" content="Magne 'Meneth' Skjæran">
     <meta name="theme-color" content="#8c386d">
@@ -121,8 +121,18 @@
             <div id="settings" class="overlay-box">
                 <button class="close">X</button>
                 <h1>Settings</h1>
-                <button id="manual-tooltips"></button>
-                <button id="skip-blocked"></button>
+                <div>
+                    <button id="manual-tooltips"></button>
+                    <button id="skip-blocked"></button>
+                </div>
+                <div>
+                    <button id="high-contrast"></button>
+                    <button id="text-size"></button>
+                </div>
+                <div>
+                    <button id="reduce-motion"></button>
+                    <button id="touch-bar-toggle"></button>
+                </div>
                 <div>
                     <button id="save">Save</button>
                     <button id="load">Load</button>
@@ -154,6 +164,12 @@
     <footer>
         <div id="messages"></div>
     </footer>
+
+    <div id="touch-bar" class="hidden" role="group" aria-label="What tapping does">
+        <button type="button">👆 Normal</button>
+        <button type="button">🤖 Automate / Use All</button>
+        <button type="button">ℹ Info</button>
+    </div>
 
     <div id="tooltip" class="tooltip hidden"></div>
 
