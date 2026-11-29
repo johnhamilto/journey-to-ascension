@@ -458,7 +458,7 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
         }
     }
 
-    // Levels per Energy, filled in by updateTaskRendering. Last in the button, so it sits at its right edge
+    // Level gains, filled in by updateTaskRendering. Last in the button, so it sits at its right edge
     const task_efficiency = createChildElement(task_button, "div");
     task_efficiency.className = "task-efficiency hidden";
     createChildElement(task_efficiency, "span").className = "task-efficiency-value";
@@ -633,9 +633,10 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
             const energy_cost_text = `<span class="${energy_cost_class}">${formatNumber(energy_cost, energy_cost > 0)}</span>`;
             createTwoElementRow(table, ENERGY_TEXT, `${energy_cost_text}`);
 
-            const levels_per_energy = calcLevelsPerEnergy(task);
-            if (levels_per_energy !== null) {
-                createTwoElementRow(table, `Levels per ${ENERGY_TEXT}`, formatLevelsPerEnergy(levels_per_energy));
+            const level_gains = calcLevelGains(task);
+            if (level_gains !== null) {
+                createTwoElementRow(table, `Levels from all reps`, formatLevels(level_gains.levels));
+                createTwoElementRow(table, `Levels per ${ENERGY_TEXT}`, formatLevelsPerEnergy(level_gains.levels_per_energy));
             }
 
             const task_ticks = estimateTotalTaskTicks(task, completions);
@@ -724,16 +725,20 @@ function calcFractionalLevelsGained(type: SkillType, xp_gained: number) {
     return levels + Math.min(xp_gained, xp_remaining_in_level) / xp_for_level;
 }
 
-// Skill levels gained per point of Energy, for what clicking the Task would do right now:
-// all remaining reps if repeating, otherwise one, and only as far as the current Energy lasts
+interface LevelGains {
+    levels: number;
+    levels_per_energy: number;
+}
+
+// Skill levels gained from doing as many of the Task's remaining reps as the current Energy allows,
+// in total and per point of Energy spent
 // The levels of all the Task's Skills are added up. Null if the Task can't currently be done
-function calcLevelsPerEnergy(task: Task): number | null {
+function calcLevelGains(task: Task): LevelGains | null {
     if (!task.enabled) {
         return null;
     }
 
-    const remaining_completions = task.task_definition.max_reps - task.reps;
-    const completions = (GAMESTATE.repeat_tasks || willCompleteAllRepsInOneTick(task)) ? remaining_completions : 1;
+    const completions = task.task_definition.max_reps - task.reps;
     const expected_completions = calcExpectedCompletions(task, completions);
 
     const xp = calcTotalSkillXp(task, expected_completions);
@@ -744,10 +749,18 @@ function calcLevelsPerEnergy(task: Task): number | null {
 
     const energy = Math.min(estimateTotalTaskEnergyConsumption(task, completions), GAMESTATE.current_energy);
     if (energy <= 0) {
-        return levels > 0 ? Infinity : 0;
+        return { levels: levels, levels_per_energy: levels > 0 ? Infinity : 0 };
     }
 
-    return levels / energy;
+    return { levels: levels, levels_per_energy: levels / energy };
+}
+
+function formatLevels(levels: number) {
+    if (levels > 0 && levels < 0.01) {
+        return "<0.01";
+    }
+
+    return formatNumber(levels);
 }
 
 function formatLevelsPerEnergy(levels_per_energy: number) {
@@ -764,14 +777,14 @@ function formatLevelsPerEnergy(levels_per_energy: number) {
 }
 
 function updateTaskRendering() {
-    const levels_per_energy_by_task = new Map<Task, number | null>();
+    const level_gains_by_task = new Map<Task, LevelGains | null>();
     let best_levels_per_energy = 0;
     let comparable_tasks = 0;
     for (const task of GAMESTATE.tasks) {
-        const levels_per_energy = calcLevelsPerEnergy(task);
-        levels_per_energy_by_task.set(task, levels_per_energy);
-        if (levels_per_energy !== null) {
-            best_levels_per_energy = Math.max(best_levels_per_energy, levels_per_energy);
+        const level_gains = calcLevelGains(task);
+        level_gains_by_task.set(task, level_gains);
+        if (level_gains !== null) {
+            best_levels_per_energy = Math.max(best_levels_per_energy, level_gains.levels_per_energy);
             ++comparable_tasks;
         }
     }
@@ -781,16 +794,21 @@ function updateTaskRendering() {
 
         const efficiency = task_element.querySelector<HTMLElement>(".task-efficiency");
         if (efficiency) {
-            const levels_per_energy = levels_per_energy_by_task.get(task) ?? null;
-            const value_text = levels_per_energy === null ? "" : formatLevelsPerEnergy(levels_per_energy);
+            const level_gains = level_gains_by_task.get(task) ?? null;
+            // Top line: total levels; bottom line: how efficiently they're gained
+            const value_text = level_gains === null ? "" : `+${formatLevels(level_gains.levels)} Lv`;
+            const label_text = level_gains === null ? "" : `${formatLevelsPerEnergy(level_gains.levels_per_energy)}/🔋`;
             const value = efficiency.firstElementChild as HTMLElement;
+            const label = efficiency.lastElementChild as HTMLElement;
             if (value.textContent != value_text) {
                 value.textContent = value_text;
-                (efficiency.lastElementChild as HTMLElement).textContent = value_text == "" ? "" : "Lv/🔋";
                 efficiency.classList.toggle("hidden", value_text == "");
             }
+            if (label.textContent != label_text) {
+                label.textContent = label_text;
+            }
             // Only worth pointing out the best one when there's something to compare it to
-            efficiency.classList.toggle("best", levels_per_energy !== null && comparable_tasks > 1 && levels_per_energy >= best_levels_per_energy);
+            efficiency.classList.toggle("best", level_gains !== null && comparable_tasks > 1 && level_gains.levels_per_energy >= best_levels_per_energy);
         }
         const fill = task_element.querySelector<HTMLDivElement>(".progress-fill");
         if (fill) {
