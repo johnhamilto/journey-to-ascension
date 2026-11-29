@@ -414,7 +414,7 @@ button.disabled, button:disabled {
     display: none;
 }
 
-/* XP per Energy of the Task's next rep, at the right edge of its button */
+/* Skill levels gained per Energy for doing the Task now, at the right edge of its button */
 .task-efficiency {
     margin-left: auto;
     flex-shrink: 0;

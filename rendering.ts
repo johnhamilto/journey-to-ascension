@@ -458,7 +458,7 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
         }
     }
 
-    // XP per Energy, filled in by updateTaskRendering. Last in the button, so it sits at its right edge
+    // Levels per Energy, filled in by updateTaskRendering. Last in the button, so it sits at its right edge
     const task_efficiency = createChildElement(task_button, "div");
     task_efficiency.className = "task-efficiency hidden";
     createChildElement(task_efficiency, "span").className = "task-efficiency-value";
@@ -633,9 +633,9 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
             const energy_cost_text = `<span class="${energy_cost_class}">${formatNumber(energy_cost, energy_cost > 0)}</span>`;
             createTwoElementRow(table, ENERGY_TEXT, `${energy_cost_text}`);
 
-            const xp_per_energy = calcXpPerEnergy(task);
-            if (xp_per_energy !== null) {
-                createTwoElementRow(table, `${XP_TEXT} per ${ENERGY_TEXT}`, formatXpPerEnergy(xp_per_energy));
+            const levels_per_energy = calcLevelsPerEnergy(task);
+            if (levels_per_energy !== null) {
+                createTwoElementRow(table, `Levels per ${ENERGY_TEXT}`, formatLevelsPerEnergy(levels_per_energy));
             }
 
             const task_ticks = estimateTotalTaskTicks(task, completions);
@@ -703,31 +703,75 @@ function recreateTasks() {
     RENDERING.createTasks();
 }
 
-// How much XP each of the Task's Skills gets per point of Energy spent on its next rep
-// Null if the Task can't currently be done
-function calcXpPerEnergy(task: Task): number | null {
+// Like calcLevelsGained, but counts the partial level at the end too
+function calcFractionalLevelsGained(type: SkillType, xp_gained: number) {
+    const skill = getSkill(type);
+    const MAX_LEVELS_CONSIDERED = 5000; // Just so a bug elsewhere can't hang the game
+
+    let level = skill.level;
+    let xp_for_level = calcSkillXpNeeded(skill);
+    let xp_remaining_in_level = xp_for_level - skill.progress;
+    let levels = 0;
+
+    while (xp_gained >= xp_remaining_in_level && levels < MAX_LEVELS_CONSIDERED) {
+        xp_gained -= xp_remaining_in_level;
+        levels += xp_remaining_in_level / xp_for_level;
+        level += 1;
+        xp_for_level = calcSkillXpNeededAtLevel(level, type);
+        xp_remaining_in_level = xp_for_level;
+    }
+
+    return levels + Math.min(xp_gained, xp_remaining_in_level) / xp_for_level;
+}
+
+// Skill levels gained per point of Energy, for what clicking the Task would do right now:
+// all remaining reps if repeating, otherwise one, and only as far as the current Energy lasts
+// The levels of all the Task's Skills are added up. Null if the Task can't currently be done
+function calcLevelsPerEnergy(task: Task): number | null {
     if (!task.enabled) {
         return null;
     }
 
-    const energy = estimateTotalTaskEnergyConsumption(task, 1);
-    const xp = calcTotalSkillXp(task, 1);
-    return energy > 0 ? xp / energy : Infinity;
+    const remaining_completions = task.task_definition.max_reps - task.reps;
+    const completions = (GAMESTATE.repeat_tasks || willCompleteAllRepsInOneTick(task)) ? remaining_completions : 1;
+    const expected_completions = calcExpectedCompletions(task, completions);
+
+    const xp = calcTotalSkillXp(task, expected_completions);
+    let levels = 0;
+    for (const skill of task.task_definition.skills) {
+        levels += calcFractionalLevelsGained(skill, xp);
+    }
+
+    const energy = Math.min(estimateTotalTaskEnergyConsumption(task, completions), GAMESTATE.current_energy);
+    if (energy <= 0) {
+        return levels > 0 ? Infinity : 0;
+    }
+
+    return levels / energy;
 }
 
-function formatXpPerEnergy(xp_per_energy: number) {
-    return isFinite(xp_per_energy) ? formatNumber(xp_per_energy) : "∞";
+function formatLevelsPerEnergy(levels_per_energy: number) {
+    if (!isFinite(levels_per_energy)) {
+        return "∞";
+    }
+
+    // Often well below 1, where two decimals wouldn't say much
+    if (levels_per_energy > 0 && levels_per_energy < 0.1) {
+        return levels_per_energy < 0.0001 ? "<0.0001" : `${Number(levels_per_energy.toPrecision(2))}`;
+    }
+
+    return formatNumber(levels_per_energy);
 }
 
 function updateTaskRendering() {
-    const xp_per_energy_by_task = new Map<Task, number | null>();
-    let best_xp_per_energy = 0;
+    const levels_per_energy_by_task = new Map<Task, number | null>();
+    let best_levels_per_energy = 0;
     let comparable_tasks = 0;
     for (const task of GAMESTATE.tasks) {
-        const xp_per_energy = calcXpPerEnergy(task);
-        xp_per_energy_by_task.set(task, xp_per_energy);
-        if (xp_per_energy !== null) {
-            best_xp_per_energy = Math.max(best_xp_per_energy, xp_per_energy);
+        const levels_per_energy = calcLevelsPerEnergy(task);
+        levels_per_energy_by_task.set(task, levels_per_energy);
+        if (levels_per_energy !== null) {
+            best_levels_per_energy = Math.max(best_levels_per_energy, levels_per_energy);
             ++comparable_tasks;
         }
     }
@@ -737,16 +781,16 @@ function updateTaskRendering() {
 
         const efficiency = task_element.querySelector<HTMLElement>(".task-efficiency");
         if (efficiency) {
-            const xp_per_energy = xp_per_energy_by_task.get(task) ?? null;
-            const value_text = xp_per_energy === null ? "" : formatXpPerEnergy(xp_per_energy);
+            const levels_per_energy = levels_per_energy_by_task.get(task) ?? null;
+            const value_text = levels_per_energy === null ? "" : formatLevelsPerEnergy(levels_per_energy);
             const value = efficiency.firstElementChild as HTMLElement;
             if (value.textContent != value_text) {
                 value.textContent = value_text;
-                (efficiency.lastElementChild as HTMLElement).textContent = value_text == "" ? "" : "XP/🔋";
+                (efficiency.lastElementChild as HTMLElement).textContent = value_text == "" ? "" : "Lv/🔋";
                 efficiency.classList.toggle("hidden", value_text == "");
             }
             // Only worth pointing out the best one when there's something to compare it to
-            efficiency.classList.toggle("best", xp_per_energy !== null && comparable_tasks > 1 && xp_per_energy >= best_xp_per_energy);
+            efficiency.classList.toggle("best", levels_per_energy !== null && comparable_tasks > 1 && levels_per_energy >= best_levels_per_energy);
         }
         const fill = task_element.querySelector<HTMLDivElement>(".progress-fill");
         if (fill) {
