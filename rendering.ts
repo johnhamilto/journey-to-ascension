@@ -1215,7 +1215,8 @@ function sortItems(items: [type: ItemType, amount: number][]) {
 }
 
 function setupAutoUseItemsControl(parent: Element) {
-    if (!hasPerk(PerkType.Amulet)) {
+    // With the Item Stockpile setting, Items are always used automatically
+    if (!hasPerk(PerkType.Amulet) || UI_SETTINGS.item_stockpile) {
         return;
     }
 
@@ -1339,7 +1340,7 @@ function performEnergyReset() {
     if (shouldShowBossHint()) {
         showHint("You've gotten to Zone 10 now without beating any Bosses.<br>Consider that it might be time to beat one up");
         setHasGottenBossHint();
-    } else if (shouldShowPrepRunHint()) {
+    } else if (!UI_SETTINGS.item_stockpile && shouldShowPrepRunHint()) {
         showHint("You've used Items for the past several runs.<br>Have you considered doing a run without using any Items, so you'll have more items for the next run?");
         setHasGottenPrepRunHint();
     }
@@ -1357,7 +1358,8 @@ function populateEnergyReset(energy_reset_div: HTMLElement) {
     if (GAMESTATE.is_in_energy_reset) {
         energy_reset_div.innerHTML = "<h2>Out of Energy</h2>" +
             "<p>You used up all your Energy, but this is not the end.</p>" +
-            (hasPerk(PerkType.UnderstandingTheReset) ? "<p>You keep half your Items (rounded up).</p>" : "<p>You lose your unused Items.</p>") +
+            (UI_SETTINGS.item_stockpile ? "<p>You start with the most of each Item you've obtained in a single run this Prestige.</p>" :
+                hasPerk(PerkType.UnderstandingTheReset) ? "<p>You keep half your Items (rounded up).</p>" : "<p>You lose your unused Items.</p>") +
             "<p>The effects of used Items disappear.</p>" +
             "<p>You keep all your Skills and Perks.</p>";
     } else {
@@ -1370,7 +1372,7 @@ function populateEnergyReset(energy_reset_div: HTMLElement) {
         performEnergyReset();
     }
 
-    if (!GAMESTATE.is_in_energy_reset || !hasHadItemInheritance) {
+    if (!GAMESTATE.is_in_energy_reset || !hasHadItemInheritance || UI_SETTINGS.item_stockpile) {
         const button = createChildElement(energy_reset_div, "button");
         button.className = "dismiss";
         button.textContent = GAMESTATE.is_in_energy_reset ? "Start the Journey Over, Wiser" : "Dismiss";
@@ -1536,7 +1538,7 @@ function updateGameOver() {
         // Stands in for the choice the summary would've offered: a number of runs that save up Items, then one that uses them
         let item_text = "";
         const prep_runs = UI_SETTINGS.auto_reset_prep_runs;
-        if (prep_runs > 0 && hasPerk(PerkType.Amulet)) {
+        if (prep_runs > 0 && hasPerk(PerkType.Amulet) && !UI_SETTINGS.item_stockpile) {
             if (UI_SETTINGS.auto_reset_prep_runs_done >= prep_runs) {
                 GAMESTATE.auto_use_items = true;
                 UI_SETTINGS.auto_reset_prep_runs_done = 0;
@@ -2041,6 +2043,14 @@ function setupDisplaySettings(settings_div: HTMLElement) {
         UI_SETTINGS.auto_reset = !UI_SETTINGS.auto_reset;
     });
 
+    setupSetting("item-stockpile", "Toggle Item Stockpile", "Changes how the game plays, and makes it easier<br>When on, every run starts with the most of each Item and Artifact you've obtained in a single run this Prestige, and Items are always used automatically. This replaces doing runs that save up Items<br>Artifacts are still used by hand. The stockpile is cleared when you Prestige", () => {
+        UI_SETTINGS.item_stockpile = !UI_SETTINGS.item_stockpile;
+        if (UI_SETTINGS.item_stockpile) {
+            GAMESTATE.auto_use_items = true;
+        }
+        setupControls();
+    });
+
     const prep_runs_row = settings_div.querySelector<HTMLElement>("#prep-runs");
     if (prep_runs_row) {
         const { input } = createNumericInput(prep_runs_row, {
@@ -2079,6 +2089,7 @@ function updateSettingsDisplay() {
         ["keep-awake", UI_SETTINGS.keep_awake ? "Screen: Awake" : "Screen: Auto"],
         ["resume-automation", UI_SETTINGS.resume_automation ? "Auto-Resume: On" : "Auto-Resume: Off"],
         ["auto-reset", UI_SETTINGS.auto_reset ? "Auto-Reset: On" : "Auto-Reset: Off"],
+        ["item-stockpile", UI_SETTINGS.item_stockpile ? "Item Stockpile: On" : "Item Stockpile: Off"],
     ];
 
     for (const [id, text] of display_texts) {
@@ -2088,7 +2099,7 @@ function updateSettingsDisplay() {
         }
     }
 
-    settings_div.querySelector<HTMLElement>("#prep-runs")?.classList.toggle("hidden", !UI_SETTINGS.auto_reset);
+    settings_div.querySelector<HTMLElement>("#prep-runs")?.classList.toggle("hidden", !UI_SETTINGS.auto_reset || UI_SETTINGS.item_stockpile);
 
     const manual_tooltips_button = settings_div.querySelector<HTMLElement>("#manual-tooltips");
     if (!manual_tooltips_button) {
@@ -3361,7 +3372,7 @@ export function handleHotkeyReleased(event: KeyboardEvent) {
         }
     }
 
-    if (event.key == "i") {
+    if (event.key == "i" && !UI_SETTINGS.item_stockpile) {
         GAMESTATE.auto_use_items = !GAMESTATE.auto_use_items;
         setupControls();
     } else if (event.key == "r") {

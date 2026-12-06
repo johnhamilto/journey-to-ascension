@@ -1,6 +1,7 @@
 import { Task, ZONES, TaskType, TASK_LOOKUP, TaskDefinition } from "./zones.js";
 import { GAMESTATE, setTickRate } from "./game.js";
 import { HASTE_MULT, ItemDefinition, ITEMS, ARTIFACTS, ItemType, MAGIC_RING_MULT, BOTTLED_LIGHTNING_MULT, NOTE_ITEMS } from "./items.js";
+import { UI_SETTINGS } from "./ui_settings.js";
 import { getReflectionsOnTheJourneyExponent, PerkDefinition, PERKS, PerkType } from "./perks.js";
 import { SkillUpContext, EventType, RenderEvent, GainedPerkContext, UsedItemContext, UnlockedTaskContext, UnlockedSkillContext, EventContext, HighestZoneContext, SkippedTasksContext } from "./events.js";
 import { SKILL_DEFINITIONS, SkillDefinition, SKILLS, SkillType } from "./skills.js";
@@ -692,6 +693,7 @@ function doAnyReset() {
     GAMESTATE.queued_lightning = 0;
     GAMESTATE.items_found_this_energy_reset = [];
     GAMESTATE.used_items.clear();
+    GAMESTATE.items_gained_this_run.clear();
     removeTemporarySkillBonuses();
 }
 
@@ -717,6 +719,7 @@ export function doEnergyReset() {
     doAnyReset(); // Gotta be after the current_zone check in calcEnergeticMemoryGain
     GAMESTATE.energy_reset_count += 1;
     handleEnergyResetItemCounts();
+    applyItemStockpile();
     storeLoopStartNumbersForNextGameOver();
     skipFreeZones();
 
@@ -739,6 +742,7 @@ export function calcItemEnergyGain(base_energy: number) {
 export function addItem(item: ItemType, count: number) {
     const oldValue = GAMESTATE.items.get(item) ?? 0;
     GAMESTATE.items.set(item, oldValue + count);
+    recordItemGain(item, count);
 
     if (!GAMESTATE.items_found_this_energy_reset.includes(item)) {
         GAMESTATE.items_found_this_energy_reset.push(item);
@@ -746,6 +750,31 @@ export function addItem(item: ItemType, count: number) {
 
     const event = new RenderEvent(EventType.GainedItem, {});
     GAMESTATE.queueRenderEvent(event);
+}
+
+// Fork addition: tracks the most of each Item obtained in a single run this Prestige, for the Item Stockpile setting
+function recordItemGain(item: ItemType, count: number) {
+    const gained = (GAMESTATE.items_gained_this_run.get(item) ?? 0) + count;
+    GAMESTATE.items_gained_this_run.set(item, gained);
+
+    if (gained > (GAMESTATE.best_items_per_run.get(item) ?? 0)) {
+        GAMESTATE.best_items_per_run.set(item, gained);
+    }
+}
+
+// Fork addition: with the Item Stockpile setting on, every run starts with the most of each Item obtained in a single run this Prestige
+function applyItemStockpile() {
+    if (!UI_SETTINGS.item_stockpile) {
+        return;
+    }
+
+    for (const [item, best] of GAMESTATE.best_items_per_run) {
+        if (best > (GAMESTATE.items.get(item) ?? 0)) {
+            GAMESTATE.items.set(item, best);
+        }
+    }
+
+    GAMESTATE.auto_use_items = true;
 }
 
 function consumeItem(item: ItemType, amount: number ) {
@@ -847,7 +876,7 @@ export function gatherItemBonuses(skill: SkillType): ItemAmount[] {
 }
 
 function updatePrepRunHint() {
-    if (!hasPerk(PerkType.UnderstandingTheReset)) {
+    if (!hasPerk(PerkType.UnderstandingTheReset) || UI_SETTINGS.item_stockpile) {
         return;
     }
 
@@ -1359,6 +1388,8 @@ export function doPrestige() {
         GAMESTATE.items.set(item, 0);
     }
 
+    GAMESTATE.best_items_per_run.clear();
+
     // Ensure we apply Compulsive Notetaking
     handleEnergyResetItemCounts();
 
@@ -1369,7 +1400,7 @@ export function doPrestige() {
     GAMESTATE.power = 0;
     GAMESTATE.attunement = 0;
     GAMESTATE.prestige_available = false;
-    GAMESTATE.auto_use_items = false;
+    GAMESTATE.auto_use_items = UI_SETTINGS.item_stockpile;
     GAMESTATE.unlocked_new_prestige_this_prestige = false;
 
     if (!hasPrestigeUnlock(PrestigeUnlockType.SeeBeyondTheVeil))
@@ -1534,6 +1565,8 @@ export class Gamestate {
     items: Map<ItemType, number> = new Map();
     items_found_this_energy_reset: ItemType[] = [];
     used_items: Map<ItemType, number> = new Map();
+    items_gained_this_run: Map<ItemType, number> = new Map();
+    best_items_per_run: Map<ItemType, number> = new Map();
     queued_scrolls_of_haste = 0;
     queued_magic_rings = 0;
     queued_lightning = 0;

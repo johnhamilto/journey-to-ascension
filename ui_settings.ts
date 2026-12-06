@@ -17,6 +17,8 @@ export interface UiSettings {
     // With automatic resets: how many runs to do without Auto Use Items between runs with it. 0 leaves Auto Use Items alone
     auto_reset_prep_runs: number;
     auto_reset_prep_runs_done: number;
+    // Start every run with the most of each Item obtained in a single run this Prestige, and always use Items automatically
+    item_stockpile: boolean;
     high_contrast: boolean;
     text_scale: number;
     reduce_motion: boolean;
@@ -36,6 +38,7 @@ function getDefaultUiSettings(): UiSettings {
         auto_reset: false,
         auto_reset_prep_runs: 0,
         auto_reset_prep_runs_done: 0,
+        item_stockpile: true,
         high_contrast: false,
         text_scale: 1,
         reduce_motion: mediaMatches("(prefers-reduced-motion: reduce)"),
@@ -61,6 +64,7 @@ function loadUiSettings(): UiSettings {
             if (data.last_automation_mode === "all" || data.last_automation_mode === "zone") { settings.last_automation_mode = data.last_automation_mode; }
             if (typeof data.auto_reset === "boolean") { settings.auto_reset = data.auto_reset; }
             if (typeof data.auto_reset_prep_runs === "number" && data.auto_reset_prep_runs >= 0) { settings.auto_reset_prep_runs = Math.floor(data.auto_reset_prep_runs); }
+            if (typeof data.item_stockpile === "boolean") { settings.item_stockpile = data.item_stockpile; }
             if (typeof data.auto_reset_prep_runs_done === "number" && data.auto_reset_prep_runs_done >= 0) { settings.auto_reset_prep_runs_done = Math.floor(data.auto_reset_prep_runs_done); }
         }
     } catch (e) {
