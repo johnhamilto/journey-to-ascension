@@ -76,6 +76,8 @@
 
     /* Space taken by fixed bars at the bottom of the screen */
     --bottom-bar-height: 0px;
+    /* Space taken by a fixed bar along the left edge of the screen */
+    --side-bar-width: 0px;
     /* How far above the real bottom of the screen "position: fixed; bottom: 0" lands; see viewport_fix.ts */
     --fixed-bottom-gap: 0px;
 }
@@ -116,6 +118,7 @@ body {
     min-height: calc(100vh - (var(--standard-div-spacing) * 2));
     min-height: calc(100dvh - (var(--standard-div-spacing) * 2));
     padding-bottom: calc(var(--safe-bottom) + var(--bottom-bar-height));
+    padding-left: calc(var(--safe-left) + var(--side-bar-width));
 
     user-select: none;          /* Standard syntax */
     -webkit-user-select: none;  /* Safari */
@@ -815,7 +818,7 @@ html.touch-input body {
     justify-content: center;
     align-items: center;
     color: white;
-    padding: calc(var(--standard-div-spacing) + var(--safe-top)) calc(var(--standard-div-spacing) + var(--safe-right)) calc(var(--standard-div-spacing) + var(--safe-bottom) + var(--bottom-bar-height)) calc(var(--standard-div-spacing) + var(--safe-left));
+    padding: calc(var(--standard-div-spacing) + var(--safe-top)) calc(var(--standard-div-spacing) + var(--safe-right)) calc(var(--standard-div-spacing) + var(--safe-bottom) + var(--bottom-bar-height)) calc(var(--standard-div-spacing) + var(--safe-left) + var(--side-bar-width));
     overflow-y: auto;
 
     background: var(--overlay-backdrop-color);
@@ -1472,7 +1475,7 @@ html.touch-input .item-use-mode + button {
     border-color: var(--on-border-color);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
     html.touch-bar-visible {
         --bottom-bar-height: 56px;
     }
@@ -1557,8 +1560,7 @@ html.touch-input .item-use-mode + button {
         display: none;
     }
 
-    html.touch-bar-visible:not([data-tab="tasks"]) :is(#left-column, #controls),
-    html.touch-bar-visible:not([data-tab="items"]) :is(#items, #artifacts),
+    html.touch-bar-visible:not([data-tab="items"]):not([data-tab="tasks"]) :is(#items, #artifacts),
     html.touch-bar-visible:not([data-tab="skills"]) :is(#open-prestige, #attunement, #power, #skills),
     html.touch-bar-visible:not([data-tab="perks"]) #perks {
         display: none;
@@ -1600,7 +1602,101 @@ html.touch-input .item-use-mode + button {
     }
 }
 
+/* Phones: one tab at a time */
 @media (max-width: 599px) {
+    html.touch-bar-visible:not([data-tab="tasks"]) :is(#left-column, #controls),
+    html.touch-bar-visible[data-tab="tasks"] :is(#items, #artifacts) {
+        display: none;
+    }
+}
+
+/* Wider screens, such as an unfolded foldable or a phone on its side:
+   the Tasks stay on the left, and the tabs switch what's shown beside them */
+@media (min-width: 600px) and (max-width: 1024px) {
+    html.touch-bar-visible #game-area {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        /* The Tasks span every row; the last one soaks up their extra height so the right side stays packed */
+        grid-template-rows: repeat(6, auto) 1fr;
+        align-items: start;
+    }
+
+    html.touch-bar-visible :is(#left-sidebar, #main-area, #play-area, #right-column) {
+        display: contents;
+    }
+
+    html.touch-bar-visible #top-area {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    html.touch-bar-visible #left-column {
+        grid-column: 1;
+        grid-row: 2 / -1;
+    }
+
+    /* The automation settings head the right side, whichever tab is showing */
+    html.touch-bar-visible #controls {
+        grid-row: 2;
+    }
+
+    html.touch-bar-visible :is(#item-undo, #artifact-undo, .item-use-mode) {
+        min-width: 52px;
+        padding: 0 4px;
+    }
+
+    html.touch-bar-visible :is(#controls, #artifacts, #items, #perks, #open-prestige, #attunement, #power, #skills) {
+        grid-column: 2;
+        width: auto;
+        margin: 0;
+    }
+
+    html.touch-bar-visible #open-prestige {
+        width: 100%;
+    }
+
+    html.touch-bar-visible #skills {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    /* The Tasks are always showing, so they need no tab; Items takes its place as the default */
+    #tab-bar button[data-tab="tasks"] {
+        display: none;
+    }
+}
+
+/* Short landscape screens: the tabs go along the left edge, as height is what's scarce */
+@media (max-width: 1024px) and (orientation: landscape) and (max-height: 520px) {
+    html.touch-bar-visible {
+        --bottom-bar-height: 0px;
+        --side-bar-width: 60px;
+    }
+
+    html.touch-bar-visible #tab-bar {
+        top: 0;
+        right: auto;
+        width: calc(var(--side-bar-width) + var(--safe-left));
+        flex-direction: column;
+        justify-content: center;
+        padding: var(--safe-top) 0 var(--safe-bottom) var(--safe-left);
+        border-top: none;
+        border-right: 1px solid var(--panel-border-color);
+    }
+
+    #tab-bar button {
+        flex: 0 1 64px;
+        height: auto;
+        border-top: none;
+        border-left: 2px solid transparent;
+    }
+
+    #tab-bar button.on {
+        border-left-color: var(--on-border-color);
+    }
+}
+
+@media (max-width: 800px) {
     /* Compact Task cards: button on the left, reps and skills beside it, progress bar underneath */
     .task {
         display: grid;
@@ -1793,3 +1889,15 @@ html.high-contrast .task .task-automation:not(.on) {
     background: #000;
     border-color: #fff;
 }
+
+/* Narrow for two panes (a folded foldable on its side): the right side needs a bigger share to fit its headers */
+@media (min-width: 600px) and (max-width: 720px) and (orientation: landscape) {
+    html.touch-bar-visible #game-area {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    html.touch-bar-visible .task {
+        grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr);
+    }
+}
+

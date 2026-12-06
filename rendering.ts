@@ -2937,6 +2937,7 @@ function showHint(text: string) {
 let LAST_POINTER_TYPE = "mouse";
 
 const MOBILE_TABS = ["tasks", "items", "skills", "perks"];
+const TWO_PANE_QUERY = window.matchMedia("(min-width: 600px)");
 const TAB_SCROLL_POSITIONS: Map<string, number> = new Map();
 
 function isSettingsOpen() {
@@ -2951,7 +2952,11 @@ function updateTabBar() {
     }
 
     const settings_open = isSettingsOpen();
-    const current_tab = document.documentElement.dataset["tab"];
+    let current_tab = document.documentElement.dataset["tab"];
+    // On wider screens the Tasks are always showing, with the Items beside them by default
+    if (current_tab == "tasks" && TWO_PANE_QUERY.matches) {
+        current_tab = "items";
+    }
     tab_bar.querySelectorAll<HTMLElement>("button").forEach((button) => {
         const tab = button.dataset["tab"];
         const selected = tab == "settings" ? settings_open : (!settings_open && tab == current_tab);
@@ -3055,6 +3060,7 @@ function setupTabBar() {
     const observer = new MutationObserver(updateTabBar);
     observer.observe(RENDERING.settings_element, { attributes: true, attributeFilter: ["class"] });
     observer.observe(RENDERING.open_prestige_element, { attributes: true, attributeFilter: ["class"] });
+    TWO_PANE_QUERY.addEventListener("change", updateTabBar);
     updateTabBar();
 
     // With the tab bar, the buttons that'd otherwise sit above the Skills are reached through Settings
