@@ -10,7 +10,7 @@ import { PRESTIGE_UNLOCKABLES, PRESTIGE_REPEATABLES, PrestigeRepeatableType, DIV
 import { CHANGELOG } from "./changelog.js";
 import { CREDITS } from "./credits.js";
 import { AWAKENING_DIVINE_SPARK_MULT, DEFIED_THE_GODS_SPARK_MULT } from "./simulation_constants.js";
-import { setupPressActions } from "./touch.js";
+import { setupLongPress, setupPressActions } from "./touch.js";
 import { applyUiSettings, MESSAGE_LEVELS, saveUiSettings, TEXT_SCALES, UI_SETTINGS } from "./ui_settings.js";
 import { isWakeLockSupported, updateWakeLock } from "./wake_lock.js";
 import { FORK_NOTICE } from "./fork_info.js";
@@ -391,11 +391,6 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
     const task_button = document.createElement("button");
     task_button.className = "task-button";
     setupPressActions(task_button, () => {
-        if (isAltTapMode()) {
-            toggleAutomation(task.task_definition);
-            return;
-        }
-
         // We do this just via classes rather than the disabled propery
         // As Firefox would also disable right-clicking otherwise
         if (!task_button.classList.contains("disabled")) {
@@ -411,9 +406,10 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
         task_button.classList.add("prestige-glow");
     }
 
-    const task_automation = document.createElement("div");
+    // Does what right-clicking the Task does, for input without a right-click. Its content is filled in by updateTaskRendering
+    const task_automation = document.createElement("button");
     task_automation.className = "task-automation";
-    task_button.appendChild(task_automation);
+    task_automation.addEventListener("click", () => { toggleAutomation(task.task_definition); });
 
     const progressFill = document.createElement("div");
     progressFill.className = "progress-fill";
@@ -476,6 +472,7 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
     }
 
     task_upper_div.appendChild(task_button);
+    task_upper_div.appendChild(task_automation);
     task_upper_div.appendChild(task_reps_div);
 
     task_div.appendChild(skillsUsed);
@@ -839,17 +836,20 @@ function updateTaskRendering() {
             console.error("No task-button");
         }
 
-        const automation = task_element.querySelector<HTMLDivElement>(".task-automation");
+        const automation = task_element.querySelector<HTMLButtonElement>(".task-automation");
         if (automation) {
             let prios = GAMESTATE.automation_prios.get(GAMESTATE.current_zone) ?? [];
             prios = prios.filter((task_id) => {
                 return GAMESTATE.tasks.find((task) => { return task.task_definition.id == task_id; }) != undefined;
             });
             const index = prios.indexOf(task.task_definition.id);
-            const index_str = index >= 0 ? `${index + 1}` : "";
+            const index_str = index >= 0 ? `${index + 1}` : "🤖";
             if (automation.textContent != index_str) {
                 automation.textContent = index_str;
+                automation.classList.toggle("on", index >= 0);
+                automation.setAttribute("aria-label", index >= 0 ? `Automated, position ${index + 1}. Stop automating` : "Automate this Task");
             }
+            automation.classList.toggle("hidden", !hasPerk(PerkType.Amulet));
         }
         else {
             console.error("No task-automation");
@@ -1104,7 +1104,7 @@ function createItemDiv(item: ItemType, items_div: HTMLElement) {
     const count_text = createChildElement(button, "p");
     count_text.className = "item-count";
 
-    setupPressActions(button, () => { clickItem(item, isAltTapMode()); }, () => { clickItem(item, true); });
+    setupPressActions(button, () => { clickItem(item, UI_SETTINGS.item_tap_uses_all && LAST_POINTER_TYPE != "mouse"); }, () => { clickItem(item, true); });
 
     setupTooltipStaticHeader(button, `${item_definition.name}`, () => `${item_definition.getTooltip()}`);
 
@@ -1136,6 +1136,30 @@ function setupItemUndoForButton(button: HTMLInputElement) {
 function setupItemUndo() {
     setupItemUndoForButton(RENDERING.item_undo_element);
     setupItemUndoForButton(RENDERING.artifact_undo_element);
+
+    // Touch input has no right-click to use all of an Item, so there's a toggle for what a tap does instead
+    const buttons: HTMLButtonElement[] = [];
+    const updateButtons = () => {
+        for (const button of buttons) {
+            button.textContent = UI_SETTINGS.item_tap_uses_all ? "Use: All" : "Use: 1";
+            button.classList.toggle("on", UI_SETTINGS.item_tap_uses_all);
+        }
+    };
+
+    for (const undo_button of [RENDERING.item_undo_element, RENDERING.artifact_undo_element]) {
+        const button = document.createElement("button");
+        button.className = "item-use-mode";
+        undo_button.before(button);
+        buttons.push(button);
+
+        button.addEventListener("click", () => {
+            UI_SETTINGS.item_tap_uses_all = !UI_SETTINGS.item_tap_uses_all;
+            saveUiSettings();
+            updateButtons();
+        });
+        setupTooltipStatic(button, "What Tapping an Item Does", "Switches between a tap using one of the Item, and using all of it");
+    }
+    updateButtons();
 }
 
 function recreateItemsIfNeeded() {
@@ -1994,7 +2018,7 @@ function setupDisplaySettings(settings_div: HTMLElement) {
             on_click();
             saveUiSettings();
             applyUiSettings();
-            updateTouchBar();
+            updateTabBar();
             updateSettingsDisplay();
         });
 
@@ -2072,7 +2096,7 @@ function setupDisplaySettings(settings_div: HTMLElement) {
         setupTooltipStatic(input, "Runs Saving Items", description);
     }
 
-    setupSetting("touch-bar-toggle", "Toggle Tap Mode Bar", "Shows a bar at the bottom of the screen for touch screens. It lets a tap act as a right-click (to automate Tasks or use all of an Item), or show the tooltip of whatever is tapped", () => {
+    setupSetting("touch-bar-toggle", "Toggle Tab Bar", "On narrower screens, splits the game into Tasks, Items, Skills and Perks tabs, with a bar at the bottom of the screen to switch between them", () => {
         UI_SETTINGS.touch_bar = !UI_SETTINGS.touch_bar;
     });
 }
@@ -2084,7 +2108,7 @@ function updateSettingsDisplay() {
         ["high-contrast", UI_SETTINGS.high_contrast ? "Contrast: High" : "Contrast: Normal"],
         ["text-size", `Text Size: ${Math.round(UI_SETTINGS.text_scale * 100)}%`],
         ["reduce-motion", UI_SETTINGS.reduce_motion ? "Motion: Reduced" : "Motion: Full"],
-        ["touch-bar-toggle", UI_SETTINGS.touch_bar ? "Tap Bar: On" : "Tap Bar: Off"],
+        ["touch-bar-toggle", UI_SETTINGS.touch_bar ? "Tab Bar: On" : "Tab Bar: Off"],
         ["messages-setting", `Messages: ${{ all: "All", fewer: "Fewer", off: "Off" }[UI_SETTINGS.messages]}`],
         ["keep-awake", UI_SETTINGS.keep_awake ? "Screen: Awake" : "Screen: Auto"],
         ["resume-automation", UI_SETTINGS.resume_automation ? "Auto-Resume: On" : "Auto-Resume: Off"],
@@ -2910,38 +2934,52 @@ function showHint(text: string) {
 
 // MARK: Touch input
 
-enum TapMode {
-    Normal,
-    Alt, // Taps do what a right-click would
-    Info, // Taps show tooltips rather than doing anything
-}
-
-let TAP_MODE = TapMode.Normal;
 let LAST_POINTER_TYPE = "mouse";
 
-function isAltTapMode() {
-    return UI_SETTINGS.touch_bar && TAP_MODE == TapMode.Alt;
+const MOBILE_TABS = ["tasks", "items", "skills", "perks"];
+const TAB_SCROLL_POSITIONS: Map<string, number> = new Map();
+
+function isSettingsOpen() {
+    return !RENDERING.settings_element.classList.contains("hidden");
 }
 
-function isInfoTapMode() {
-    return UI_SETTINGS.touch_bar && TAP_MODE == TapMode.Info;
-}
-
-function updateTouchBar() {
-    const touch_bar = document.getElementById("touch-bar");
-    if (!touch_bar) {
-        console.error("No touch-bar");
+function updateTabBar() {
+    const tab_bar = document.getElementById("tab-bar");
+    if (!tab_bar) {
+        console.error("No tab-bar");
         return;
     }
 
-    touch_bar.classList.toggle("hidden", !UI_SETTINGS.touch_bar);
-    touch_bar.querySelectorAll<HTMLElement>("button.tap-mode").forEach((button, index) => {
-        const selected = index == TAP_MODE;
+    const settings_open = isSettingsOpen();
+    const current_tab = document.documentElement.dataset["tab"];
+    tab_bar.querySelectorAll<HTMLElement>("button").forEach((button) => {
+        const tab = button.dataset["tab"];
+        const selected = tab == "settings" ? settings_open : (!settings_open && tab == current_tab);
         button.classList.toggle("on", selected);
-        button.setAttribute("aria-pressed", selected ? "true" : "false");
+        button.setAttribute("aria-current", selected ? "page" : "false");
     });
-    document.documentElement.classList.toggle("tap-mode-alt", isAltTapMode());
-    document.documentElement.classList.toggle("tap-mode-info", isInfoTapMode());
+
+    // The Prestige button lives on the Skills tab, so point it out when it's there
+    const skills_tab = tab_bar.querySelector<HTMLElement>(`button[data-tab="skills"]`);
+    skills_tab?.classList.toggle("attention", !RENDERING.open_prestige_element.classList.contains("hidden") && GAMESTATE.prestige_available);
+}
+
+function selectTab(tab: string) {
+    const root = document.documentElement;
+    const old_tab = root.dataset["tab"];
+
+    if (isSettingsOpen()) {
+        RENDERING.settings_element.classList.add("hidden");
+    }
+
+    if (old_tab) {
+        TAB_SCROLL_POSITIONS.set(old_tab, window.scrollY);
+    }
+
+    root.dataset["tab"] = tab;
+    hideTooltip();
+    updateTabBar();
+    window.scrollTo(0, tab == old_tab ? 0 : (TAB_SCROLL_POSITIONS.get(tab) ?? 0));
 }
 
 function findTooltippedElement(start: Element | null): ElementWithTooltip | null {
@@ -2954,7 +2992,7 @@ function findTooltippedElement(start: Element | null): ElementWithTooltip | null
     return null;
 }
 
-// Disabled buttons don't receive clicks, so with touch input they're made click-through (see style.css)
+// Disabled buttons don't receive pointer events, so with touch input they're made click-through (see style.css)
 // and get looked up by position instead
 function findDisabledButtonAt(container: Element, x: number, y: number): Element | null {
     for (const button of container.querySelectorAll("button:disabled")) {
@@ -2967,12 +3005,13 @@ function findDisabledButtonAt(container: Element, x: number, y: number): Element
     return null;
 }
 
-function toggleStickyTooltip(element: ElementWithTooltip) {
-    if (RENDERING.tooltipped_element == element) {
-        hideTooltip();
-    } else {
-        showTooltip(element);
+function findTooltippedElementAt(target: Element, x: number, y: number): ElementWithTooltip | null {
+    const tooltipped = findTooltippedElement(findDisabledButtonAt(target, x, y) ?? target);
+    if (!tooltipped || !tooltipped.generateTooltipBody) {
+        return null;
     }
+
+    return tooltipped;
 }
 
 // Messages float above the game, and let clicks through so they never block what's underneath
@@ -2989,6 +3028,54 @@ function setupMessageDismissal() {
     }, true);
 }
 
+function setupTabBar() {
+    const tab_bar = document.getElementById("tab-bar");
+    if (!tab_bar) {
+        console.error("No tab-bar");
+        return;
+    }
+
+    document.documentElement.dataset["tab"] = MOBILE_TABS[0] as string;
+
+    tab_bar.querySelectorAll<HTMLElement>("button").forEach((button) => {
+        const tab = button.dataset["tab"] as string;
+        button.addEventListener("click", () => {
+            if (tab != "settings") {
+                selectTab(tab);
+            } else if (isSettingsOpen()) {
+                RENDERING.settings_element.classList.add("hidden");
+            } else {
+                hideTooltip();
+                RENDERING.settings_element.classList.remove("hidden");
+            }
+        });
+    });
+
+    // The overlay and the Prestige button get shown and hidden from several places, so just watch them
+    const observer = new MutationObserver(updateTabBar);
+    observer.observe(RENDERING.settings_element, { attributes: true, attributeFilter: ["class"] });
+    observer.observe(RENDERING.open_prestige_element, { attributes: true, attributeFilter: ["class"] });
+    updateTabBar();
+
+    // With the tab bar, the buttons that'd otherwise sit above the Skills are reached through Settings
+    const proxies: [string, string][] = [["settings-open-energy-reset", "open-energy-reset"], ["settings-open-stats", "open-stats"]];
+    for (const [proxy_id, target_id] of proxies) {
+        const proxy = RENDERING.settings_element.querySelector<HTMLButtonElement>(`#${proxy_id}`);
+        const target = document.querySelector<HTMLButtonElement>(`#${target_id}`);
+        if (!proxy || !target) {
+            console.error(`Missing ${proxy_id} or ${target_id}`);
+            continue;
+        }
+
+        proxy.addEventListener("click", () => {
+            if (!target.disabled) {
+                RENDERING.settings_element.classList.add("hidden");
+                target.click();
+            }
+        });
+    }
+}
+
 function setupTouchInput() {
     const root = document.documentElement;
     root.classList.toggle("touch-input", window.matchMedia("(pointer: coarse)").matches);
@@ -2998,73 +3085,35 @@ function setupTouchInput() {
         root.classList.toggle("touch-input", event.pointerType == "touch");
     }, true);
 
-    const touch_bar = document.getElementById("touch-bar");
-    if (!touch_bar) {
-        console.error("No touch-bar");
-        return;
-    }
-
-    // Opens the Controls / Items / Perks column as a drawer, so it's reachable without scrolling past the Tasks
-    const panel_button = touch_bar.querySelector<HTMLElement>("#touch-bar-panel");
-    if (panel_button) {
-        panel_button.addEventListener("click", () => {
-            const open = root.classList.toggle("panel-open");
-            panel_button.classList.toggle("on", open);
-            panel_button.setAttribute("aria-pressed", open ? "true" : "false");
-            hideTooltip();
-        });
-    }
-
-    touch_bar.querySelectorAll<HTMLElement>("button.tap-mode").forEach((button, index) => {
-        button.addEventListener("click", () => {
-            // Tapping the active mode again goes back to normal
-            TAP_MODE = (TAP_MODE == index) ? TapMode.Normal : index;
-            hideTooltip();
-            updateTouchBar();
-        });
-    });
-    updateTouchBar();
+    setupTabBar();
 
     // Tooltips are hover-based, which touch screens don't have. So with touch:
-    // - Tapping something that isn't a button shows its tooltip, until the next tap elsewhere
-    // - In Info mode, the same goes for buttons, instead of them doing their usual thing
+    // - Holding a finger on anything with a tooltip shows it, until the next tap
+    // - Tapping something that isn't a button does the same
+    setupLongPress((x, y, target) => {
+        const tooltipped = findTooltippedElementAt(target, x, y);
+        if (!tooltipped || tooltipped.generateTooltipBody?.() == "") {
+            return false;
+        }
+
+        showTooltip(tooltipped);
+        return true;
+    });
+
     document.addEventListener("click", (event) => {
-        const info_mode = isInfoTapMode();
-        if (LAST_POINTER_TYPE == "mouse" && !info_mode) {
+        if (LAST_POINTER_TYPE == "mouse") {
             return;
         }
 
         const target = event.target as Element;
-        if (touch_bar.contains(target)) {
-            return;
-        }
-
-        if (RENDERING.tooltip_element.contains(target)) {
+        const tooltipped = findTooltippedElementAt(target, event.clientX, event.clientY);
+        const is_control = findDisabledButtonAt(target, event.clientX, event.clientY) == null && target.closest("button, input") != null;
+        if (!tooltipped || is_control || RENDERING.tooltip_element.contains(target) || RENDERING.tooltipped_element == tooltipped) {
             hideTooltip();
             return;
         }
 
-        const disabled_button = findDisabledButtonAt(target, event.clientX, event.clientY);
-        const actual_target = disabled_button ?? target;
-        const tooltipped = findTooltippedElement(actual_target);
-        if (!tooltipped || !tooltipped.generateTooltipBody) {
-            hideTooltip();
-            return;
-        }
-
-        const control = disabled_button ? null : actual_target.closest("button, input");
-        if (control) {
-            // Buttons without anything to explain (E.G., Close) just always work
-            if (!info_mode || tooltipped.generateTooltipBody() == "") {
-                hideTooltip();
-                return;
-            }
-
-            event.preventDefault();
-            event.stopPropagation();
-        }
-
-        toggleStickyTooltip(tooltipped);
+        showTooltip(tooltipped);
     }, true);
 }
 

@@ -1,22 +1,40 @@
 // Touch input helpers: iOS Safari does not dispatch "contextmenu" on long-press,
-// so anything bound to right-click needs a pointer-event based equivalent.
+// so holding a finger down is detected with pointer events instead.
 
-const LONG_PRESS_MS = 475;
+const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 const CLICK_SUPPRESS_WINDOW_MS = 700;
-const LONG_PRESS_FEEDBACK_MS = 200;
+
+let LAST_POINTER_WAS_MOUSE = true;
 
 /**
- * Binds a primary action (click / tap) and a secondary action (right-click, or long-press on touch / pen) to an element.
- * The click that follows a long-press is swallowed, so a long-press never also triggers the primary action.
+ * Binds a primary action (click / tap) and a secondary action (right-click with a mouse) to an element.
+ * Touch input has no secondary action; holding shows the tooltip instead (see setupLongPress).
  */
 export function setupPressActions(element: HTMLElement, primary_action: () => void, secondary_action: () => void) {
+    element.addEventListener("click", () => {
+        primary_action();
+    });
+
+    element.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+
+        // Some touch browsers (E.G., Chrome on Android) fire contextmenu on long-press
+        if (LAST_POINTER_WAS_MOUSE) {
+            secondary_action();
+        }
+    });
+}
+
+/**
+ * Calls on_long_press when a finger (or pen) is held still on the page.
+ * If it returns true, the click that would follow the press is swallowed.
+ */
+export function setupLongPress(on_long_press: (x: number, y: number, target: Element) => boolean) {
     let timer: number | null = null;
-    let suppress_timeout: number | null = null;
     let start_x = 0;
     let start_y = 0;
-    let secondary_fired_this_press = false;
-    let suppress_click = false;
+    let suppress_click_until = 0;
 
     function cancelTimer() {
         if (timer !== null) {
@@ -25,93 +43,61 @@ export function setupPressActions(element: HTMLElement, primary_action: () => vo
         }
     }
 
-    function clearSuppressTimeout() {
-        if (suppress_timeout !== null) {
-            clearTimeout(suppress_timeout);
-            suppress_timeout = null;
-        }
-    }
-
-    function showFeedback() {
-        element.classList.add("long-press-fired");
-        window.setTimeout(() => { element.classList.remove("long-press-fired"); }, LONG_PRESS_FEEDBACK_MS);
-        if (typeof navigator.vibrate === "function") {
-            navigator.vibrate(10); // Not supported by iOS Safari, but harmless
-        }
-    }
-
-    element.addEventListener("click", (event) => {
-        if (suppress_click) {
-            suppress_click = false;
-            clearSuppressTimeout();
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-        }
-
-        primary_action();
-    });
-
-    element.addEventListener("contextmenu", (event) => {
-        event.preventDefault();
-
-        // Some touch browsers (E.G., Chrome on Android) do fire contextmenu on long-press
-        // Make sure the action only happens once regardless of which fires first
-        if (secondary_fired_this_press) {
-            return;
-        }
-
-        if (timer !== null) {
-            cancelTimer();
-            secondary_fired_this_press = true;
-            suppress_click = true;
-        }
-
-        secondary_action();
-    });
-
-    element.addEventListener("pointerdown", (event) => {
+    document.addEventListener("pointerdown", (event) => {
         cancelTimer();
-        clearSuppressTimeout();
-        secondary_fired_this_press = false;
-        suppress_click = false;
+        LAST_POINTER_WAS_MOUSE = event.pointerType === "mouse";
+        suppress_click_until = 0;
 
-        // Mouse users have right-click
-        if (event.pointerType === "mouse" || !event.isPrimary) {
+        if (LAST_POINTER_WAS_MOUSE || !event.isPrimary) {
             return;
         }
 
         start_x = event.clientX;
         start_y = event.clientY;
+        const target = event.target as Element;
         timer = window.setTimeout(() => {
             timer = null;
-            secondary_fired_this_press = true;
-            suppress_click = true;
-            showFeedback();
-            secondary_action();
+            if (on_long_press(start_x, start_y, target)) {
+                suppress_click_until = Number.POSITIVE_INFINITY; // Until the finger is lifted
+                if (typeof navigator.vibrate === "function") {
+                    navigator.vibrate(10); // Not supported by iOS Safari, but harmless
+                }
+            }
         }, LONG_PRESS_MS);
-    });
+    }, true);
 
-    element.addEventListener("pointermove", (event) => {
-        if (timer === null) {
-            return;
-        }
-
-        const distance = Math.hypot(event.clientX - start_x, event.clientY - start_y);
-        if (distance > LONG_PRESS_MOVE_TOLERANCE_PX) {
+    document.addEventListener("pointermove", (event) => {
+        if (timer !== null && Math.hypot(event.clientX - start_x, event.clientY - start_y) > LONG_PRESS_MOVE_TOLERANCE_PX) {
             cancelTimer();
         }
-    });
+    }, true);
 
-    element.addEventListener("pointerup", () => {
+    function onPointerEnd() {
         cancelTimer();
-        if (suppress_click) {
-            // The click normally follows right away; don't let the flag linger if the browser doesn't send one
-            clearSuppressTimeout();
-            suppress_timeout = window.setTimeout(() => { suppress_click = false; }, CLICK_SUPPRESS_WINDOW_MS);
+        if (suppress_click_until > 0) {
+            // The click normally follows right away; don't let this linger if the browser doesn't send one
+            suppress_click_until = performance.now() + CLICK_SUPPRESS_WINDOW_MS;
+        }
+    }
+
+    document.addEventListener("pointerup", onPointerEnd, true);
+    document.addEventListener("pointercancel", onPointerEnd, true);
+    // Scrolling cancels the press. iOS doesn't always send pointercancel for it
+    document.addEventListener("scroll", cancelTimer, true);
+
+    // Registered before any other click listener, so it gets to stop the click first
+    window.addEventListener("click", (event) => {
+        if (performance.now() < suppress_click_until) {
+            suppress_click_until = 0;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    // The long-press would otherwise also bring up the browser's own menu where there is one
+    document.addEventListener("contextmenu", (event) => {
+        if (!LAST_POINTER_WAS_MOUSE) {
+            event.preventDefault();
         }
     });
-
-    element.addEventListener("pointercancel", cancelTimer);
-    element.addEventListener("pointerleave", cancelTimer);
 }

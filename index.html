@@ -126,6 +126,10 @@
             <div id="settings" class="overlay-box">
                 <button class="close">X</button>
                 <h1>Settings</h1>
+                <div class="tab-bar-only">
+                    <button id="settings-open-energy-reset">♻ Last Run</button>
+                    <button id="settings-open-stats">📈 Stats</button>
+                </div>
                 <div>
                     <button id="manual-tooltips"></button>
                     <button id="skip-blocked"></button>
@@ -182,12 +186,13 @@
         <div id="messages"></div>
     </footer>
 
-    <div id="touch-bar" class="hidden" role="group" aria-label="What tapping does">
-        <button type="button" class="tap-mode">👆 Normal</button>
-        <button type="button" class="tap-mode">🤖 Automate / Use All</button>
-        <button type="button" class="tap-mode">ℹ Info</button>
-        <button type="button" id="touch-bar-panel" aria-pressed="false">🎒 Items</button>
-    </div>
+    <nav id="tab-bar" aria-label="Sections">
+        <button type="button" data-tab="tasks"><span class="tab-icon">⚔️</span><span>Tasks</span></button>
+        <button type="button" data-tab="items"><span class="tab-icon">🎒</span><span>Items</span></button>
+        <button type="button" data-tab="skills"><span class="tab-icon">📈</span><span>Skills</span></button>
+        <button type="button" data-tab="perks"><span class="tab-icon">✨</span><span>Perks</span></button>
+        <button type="button" data-tab="settings"><span class="tab-icon">⚙️</span><span>Settings</span></button>
+    </nav>
 
     <div id="tooltip" class="tooltip hidden"></div>
 

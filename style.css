@@ -257,8 +257,11 @@ button.disabled, button:disabled {
     -webkit-tap-highlight-color: transparent;
 }
 
-.long-press-fired {
-    filter: brightness(1.35);
+/* Holding a finger down shows tooltips, so it shouldn't also start selecting text */
+html.touch-input body {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Only where hovering is possible; touch browsers otherwise leave the last tapped button looking hovered */
@@ -391,27 +394,33 @@ button.disabled, button:disabled {
     text-align: left;
 }
 
-/* Position in the automation queue, as a badge on the button's corner */
-.task-automation {
-    position: absolute;
-    top: -10px;
-    left: -10px;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 5px;
-    display: flex;
-    align-items: center;
+/* Toggles automating the Task, and shows its position in the automation queue */
+.task .task-automation {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    min-height: 0;
+    margin: 0 0 0 4px;
+    padding: 0;
+    align-self: center;
     justify-content: center;
-    border-radius: 10px;
-    background: var(--element-background-color-darker);
-    color: var(--default-text-color);
-    border: 1px solid var(--on-border-color);
-    font-size: 0.75rem;
+    text-align: center;
+    font-size: 0.85rem;
     font-weight: bold;
+    background: var(--element-background-color-darker);
+    border: 1px solid var(--panel-border-color);
+    color: var(--default-text-color);
 }
 
-.task-automation:empty {
-    display: none;
+.task-automation:not(.on) {
+    filter: grayscale(1);
+    opacity: 0.6;
+}
+
+.task-automation.on {
+    background: var(--on-color);
+    border-color: var(--on-border-color);
+    color: var(--button-text-color);
 }
 
 /* Skill levels gained from the Task's remaining reps, and per Energy, at the right edge of its button */
@@ -1194,6 +1203,12 @@ footer {
         align-items: center;
     }
 
+    .task .task-automation {
+        width: 44px;
+        height: 44px;
+        font-size: 1rem;
+    }
+
     .task-reps {
         flex: 1 1 0;
         min-width: 0;
@@ -1428,105 +1443,172 @@ html.touch-input button:disabled {
     max-width: calc(100vw - 12px);
 }
 
-html.touch-bar-visible {
-    --bottom-bar-height: 56px;
-}
+/* MARK: Tab bar
+   On narrower screens the game is split into tabs, switched between with a bar at the bottom */
 
-#touch-bar {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: calc(-1 * var(--fixed-bottom-gap));
-    z-index: 998;
-    display: flex;
-    justify-content: center;
-    gap: 6px;
-    padding: 6px calc(6px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(6px + var(--safe-left));
-    background: var(--element-background-color-darker);
-    border-top: 1px solid var(--panel-border-color);
-}
-
-#touch-bar button {
-    flex: 1 1 0;
-    max-width: 240px;
-    height: 44px;
-    padding: 0 4px;
-    font-size: 0.8rem;
-    line-height: 1.1;
-}
-
-#touch-bar button.on {
-    background: var(--on-color);
-    border-color: var(--on-border-color);
-    font-weight: bold;
-}
-
-/* Make it hard to miss that taps currently don't do the usual thing */
-html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
-    background: #3d2f0a;
-    border-top-color: var(--warning-color);
-}
-
-/* Only needed when the Items are below the Tasks rather than beside them */
-#touch-bar-panel {
+#tab-bar, .tab-bar-only {
     display: none;
 }
 
-@media (max-width: 599px) {
-    #touch-bar {
-        gap: 4px;
+/* Tapping an Item uses one of it or all of it; only offered for touch input, as a mouse has right-click */
+.item-use-mode {
+    display: none;
+    height: 44px;
+    min-width: 64px;
+    margin-left: auto;
+}
+
+html.touch-input .item-use-mode {
+    display: block;
+}
+
+html.touch-input .item-use-mode + button {
+    margin-left: 0;
+}
+
+.item-use-mode.on {
+    background: var(--on-color);
+    color: var(--button-text-color);
+    border-color: var(--on-border-color);
+}
+
+@media (max-width: 900px) {
+    html.touch-bar-visible {
+        --bottom-bar-height: 56px;
     }
 
-    #touch-bar button {
-        font-size: 0.72rem;
-    }
-
-    #touch-bar-panel {
-        display: block;
-    }
-
-    /* Controls / Items / Perks as a drawer above the tap bar */
-    html.touch-bar-visible.panel-open #right-column {
+    html.touch-bar-visible #tab-bar {
         position: fixed;
         left: 0;
         right: 0;
-        bottom: calc(var(--bottom-bar-height) + var(--safe-bottom) - var(--fixed-bottom-gap));
-        z-index: 997;
-        width: auto;
-        max-height: 45dvh;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: var(--standard-div-spacing) calc(var(--standard-div-spacing) + var(--safe-right)) var(--standard-div-spacing) calc(var(--standard-div-spacing) + var(--safe-left));
-        background: var(--page-background);
-        border-top: 1px solid var(--on-border-color);
+        bottom: calc(-1 * var(--fixed-bottom-gap));
+        z-index: 998;
+        display: flex;
+        padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+        background: var(--element-background-color-darker);
+        border-top: 1px solid var(--panel-border-color);
     }
 
-    /* What's used most often goes first in the drawer */
-    html.touch-bar-visible.panel-open #items {
-        order: -2;
+    #tab-bar button {
+        position: relative;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 56px;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        background: none;
+        border: none;
+        border-top: 2px solid transparent;
+        border-radius: 0;
+        color: var(--muted-text-color);
+        font-size: 0.7rem;
+        line-height: 1;
+        -webkit-tap-highlight-color: transparent;
     }
 
-    html.touch-bar-visible.panel-open #artifacts {
-        order: -1;
+    #tab-bar .tab-icon {
+        font-size: 1.25rem;
+        filter: grayscale(1);
+        opacity: 0.75;
     }
 
-    /* Lets the last Tasks scroll clear of the drawer */
-    html.touch-bar-visible.panel-open body {
-        padding-bottom: calc(var(--safe-bottom) + var(--bottom-bar-height) + 45dvh);
+    #tab-bar button.on {
+        color: var(--default-text-color);
+        border-top-color: var(--on-border-color);
+        font-weight: bold;
     }
 
-    html.touch-bar-visible.panel-open footer {
+    #tab-bar button.on .tab-icon {
+        filter: none;
+        opacity: 1;
+    }
+
+    #tab-bar button.attention::after {
+        content: "";
+        position: absolute;
+        top: 8px;
+        left: calc(50% + 10px);
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--warning-color);
+    }
+
+    html.touch-bar-visible .tab-bar-only {
+        display: flex;
+    }
+
+    /* One column, whatever the width */
+    html.touch-bar-visible #play-area {
+        flex-direction: column;
+    }
+
+    html.touch-bar-visible #right-column {
+        display: contents;
+    }
+
+    /* These are reached through the Settings tab instead */
+    html.touch-bar-visible #settings-area, html.touch-bar-visible #open-stats {
         display: none;
     }
 
+    html.touch-bar-visible:not([data-tab="tasks"]) :is(#left-column, #controls),
+    html.touch-bar-visible:not([data-tab="items"]) :is(#items, #artifacts),
+    html.touch-bar-visible:not([data-tab="skills"]) :is(#open-prestige, #attunement, #power, #skills),
+    html.touch-bar-visible:not([data-tab="perks"]) #perks {
+        display: none;
+    }
+
+    /* The automation settings sit above the Tasks they apply to */
+    html.touch-bar-visible #controls {
+        order: -1;
+    }
+
+    html.touch-bar-visible #controls {
+        padding: 6px;
+    }
+
+    html.touch-bar-visible #controls :is(.section-name, .automation-text) {
+        display: none;
+    }
+
+    html.touch-bar-visible #controls-list {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+    }
+
+    html.touch-bar-visible #controls .controls-row {
+        margin: 0;
+    }
+
+    html.touch-bar-visible #controls .element {
+        width: auto;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 10px;
+    }
+
+    html.touch-bar-visible #play-area > *, html.touch-bar-visible #right-column > * {
+        width: 100%;
+    }
+}
+
+@media (max-width: 599px) {
     /* Compact Task cards: button on the left, reps and skills beside it, progress bar underneath */
     .task {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.8fr);
         grid-template-areas:
-            "button reps"
-            "button skills"
-            "bar bar";
+            "button automation reps"
+            "button automation skills"
+            "bar bar bar";
         column-gap: 8px;
         row-gap: 2px;
         align-items: center;
@@ -1536,7 +1618,12 @@ html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
         display: contents;
     }
 
-    .task button {
+    .task .task-automation {
+        grid-area: automation;
+        margin: 0;
+    }
+
+    .task .task-button {
         grid-area: button;
         width: 100%;
         margin: 0;
@@ -1583,10 +1670,6 @@ html.tap-mode-alt #touch-bar, html.tap-mode-info #touch-bar {
     }
 }
 
-html.tap-mode-alt .task-button, html.tap-mode-alt .item-button:not(:disabled) {
-    outline: 2px dashed var(--warning-color);
-    outline-offset: -2px;
-}
 
 /* MARK: Reduced motion
 */
@@ -1704,6 +1787,9 @@ html.high-contrast .numeric-input {
     background: #fff;
 }
 
-html.high-contrast.tap-mode-alt #touch-bar, html.high-contrast.tap-mode-info #touch-bar {
-    background: #4d3600;
+
+html.high-contrast .task .task-automation:not(.on) {
+    opacity: 1;
+    background: #000;
+    border-color: #fff;
 }
