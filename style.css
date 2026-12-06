@@ -760,9 +760,22 @@ html.touch-input body {
     margin: 0;
     background: rgba(0, 0, 0, 0.75);
     color: #FFF;
-    padding: 1px 5px;
+    padding: 1px 3px;
     border-radius: 5px;
-    font-size: 0.9em;
+    font-size: 0.8em;
+}
+
+/* How many of the Item have been used this run, mirroring the count held */
+.item-button .item-used {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    margin: 0;
+    background: rgba(0, 0, 0, 0.75);
+    color: var(--danger-color);
+    padding: 1px 3px;
+    border-radius: 5px;
+    font-size: 0.8em;
 }
 
 #item-undo, #artifact-undo {
@@ -1875,6 +1888,7 @@ html.high-contrast .task-rep.finished {
 }
 
 html.high-contrast .item-button .item-count,
+html.high-contrast .item-button .item-used,
 html.high-contrast .message {
     background: #000;
 }

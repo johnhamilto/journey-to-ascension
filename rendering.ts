@@ -1104,6 +1104,10 @@ function createItemDiv(item: ItemType, items_div: HTMLElement) {
     const count_text = createChildElement(button, "p");
     count_text.className = "item-count";
 
+    // How many have been used this run, filled in by updateItems
+    const used_text = createChildElement(button, "p");
+    used_text.className = "item-used hidden";
+
     setupPressActions(button, () => { clickItem(item, UI_SETTINGS.item_tap_uses_all && LAST_POINTER_TYPE != "mouse"); }, () => { clickItem(item, true); });
 
     setupTooltipStaticHeader(button, `${item_definition.name}`, () => `${item_definition.getTooltip()}`);
@@ -1280,6 +1284,11 @@ function updateItems() {
         
         const count_text = button.querySelector<HTMLElement>(".item-count") as HTMLElement;
         count_text.textContent = `${item_count}`;
+
+        const used_count = GAMESTATE.used_items.get(item) ?? 0;
+        const used_text = button.querySelector<HTMLElement>(".item-used") as HTMLElement;
+        used_text.textContent = `${used_count}`;
+        used_text.classList.toggle("hidden", used_count <= 0);
     }
 }
 
