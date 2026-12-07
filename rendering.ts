@@ -1,5 +1,5 @@
 import { Task, TaskDefinition, ZONES, TaskType, PERKS_BY_ZONE, ITEMS_BY_ZONE } from "./zones.js";
-import { clickTask, Skill, calcSkillXpNeeded, calcSkillXpNeededAtLevel, calcTaskProgressMultiplier, calcSkillXp, calcEnergyDrainPerTick, clickItem, calcTaskCost, calcSkillTaskProgressMultiplier, getSkill, hasPerk, doEnergyReset, calcSkillTaskProgressMultiplierFromLevel, saveGame, SAVE_LOCATION, toggleRepeatTasks, calcAttunementGain, calcPowerGain, toggleAutomation, AutomationMode, calcPowerSpeedBonusAtLevel, calcAttunementSpeedBonusAtLevel, calcSkillTaskProgressWithoutLevel, setAutomationMode, hasUnlockedPrestige, calcDivineSparkGain, getPrestigeRepeatableLevel, hasPrestigeUnlock, calcPrestigeRepeatableCost, addPrestigeUnlock, increasePrestigeRepeatableLevel, doPrestige, knowsPerk, calcAttunementSkills, getPrestigeGainExponent, calcTickRate, willCompleteAllRepsInOneTick, isTaskDisabledDueToTooStrongBoss, BOSS_MAX_ENERGY_DISPARITY, undoItemUse, gatherItemBonuses, gatherPerkBonuses, getPowerSkills, SAVE_VERSION, setHasGottenPrepRunHint, calcDivineSparkGainFromHighestZone, knowsItem, setHasGottenBossHint, setAutomationEndZone, isTaskDisabledDueToMissingItem, isTaskDisabledWithoutBeingFinished, getSpiteTheGodsSkills, calcSpiteTheGodsBonus, calcEnergyDrainPerTickInZone } from "./simulation.js";
+import { getTaskArtifactRule, setTaskArtifactRule, clickTask, Skill, calcSkillXpNeeded, calcSkillXpNeededAtLevel, calcTaskProgressMultiplier, calcSkillXp, calcEnergyDrainPerTick, clickItem, calcTaskCost, calcSkillTaskProgressMultiplier, getSkill, hasPerk, doEnergyReset, calcSkillTaskProgressMultiplierFromLevel, saveGame, SAVE_LOCATION, toggleRepeatTasks, calcAttunementGain, calcPowerGain, toggleAutomation, AutomationMode, calcPowerSpeedBonusAtLevel, calcAttunementSpeedBonusAtLevel, calcSkillTaskProgressWithoutLevel, setAutomationMode, hasUnlockedPrestige, calcDivineSparkGain, getPrestigeRepeatableLevel, hasPrestigeUnlock, calcPrestigeRepeatableCost, addPrestigeUnlock, increasePrestigeRepeatableLevel, doPrestige, knowsPerk, calcAttunementSkills, getPrestigeGainExponent, calcTickRate, willCompleteAllRepsInOneTick, isTaskDisabledDueToTooStrongBoss, BOSS_MAX_ENERGY_DISPARITY, undoItemUse, gatherItemBonuses, gatherPerkBonuses, getPowerSkills, SAVE_VERSION, setHasGottenPrepRunHint, calcDivineSparkGainFromHighestZone, knowsItem, setHasGottenBossHint, setAutomationEndZone, isTaskDisabledDueToMissingItem, isTaskDisabledWithoutBeingFinished, getSpiteTheGodsSkills, calcSpiteTheGodsBonus, calcEnergyDrainPerTickInZone } from "./simulation.js";
 import { GAMESTATE, RENDERING, resetSave } from "./game.js";
 import { ItemType, ItemDefinition, ITEMS, HASTE_MULT, ARTIFACTS, MAGIC_RING_MULT, BOTTLED_LIGHTNING_MULT } from "./items.js";
 import { PerkDefinition, PerkType, PERKS, getPerkNameWithEmoji } from "./perks.js";
@@ -471,8 +471,19 @@ function createTaskDiv(task: Task, tasks_div: HTMLElement, rendering: Rendering)
         }
     }
 
+    // Opens the Task's Artifact rules. Its content is filled in by updateTaskRendering
+    const task_artifacts = document.createElement("button");
+    task_artifacts.className = "task-artifacts hidden";
+    task_artifacts.addEventListener("click", () => { showTaskArtifactRules(task); });
+    setupTooltipStatic(task_artifacts, "Artifacts for this Task", "Choose Artifacts to use automatically whenever this Task starts");
+
+    const task_side_buttons = document.createElement("div");
+    task_side_buttons.className = "task-side-buttons";
+    task_side_buttons.appendChild(task_automation);
+    task_side_buttons.appendChild(task_artifacts);
+
     task_upper_div.appendChild(task_button);
-    task_upper_div.appendChild(task_automation);
+    task_upper_div.appendChild(task_side_buttons);
     task_upper_div.appendChild(task_reps_div);
 
     task_div.appendChild(skillsUsed);
@@ -850,6 +861,18 @@ function updateTaskRendering() {
                 automation.setAttribute("aria-label", index >= 0 ? `Automated, position ${index + 1}. Stop automating` : "Automate this Task");
             }
             automation.classList.toggle("hidden", !hasPerk(PerkType.Amulet));
+
+            const artifacts = task_element.querySelector<HTMLButtonElement>(".task-artifacts");
+            if (artifacts) {
+                const usable = getTaskArtifacts(task);
+                const icons = usable.filter((item) => getTaskArtifactRule(task.task_definition.id, item) > 0).map((item) => (ITEMS[item] as ItemDefinition).icon).join("");
+                const text = icons || "🏺";
+                if (artifacts.textContent != text) {
+                    artifacts.textContent = text;
+                    artifacts.classList.toggle("on", icons != "");
+                }
+                artifacts.classList.toggle("hidden", usable.length == 0);
+            }
         }
         else {
             console.error("No task-automation");
@@ -862,6 +885,81 @@ function updateTaskRendering() {
             }
         }
     }
+}
+
+// The Artifacts the player has come across that can do something for the Task
+function getTaskArtifacts(task: Task): ItemType[] {
+    return ARTIFACTS.filter((item) => {
+        return knowsItem(item) && (item != ItemType.BottledLightning || task.task_definition.type == TaskType.Boss);
+    });
+}
+
+function showTaskArtifactRules(task: Task) {
+    const overlay = RENDERING.confirmation_overlay_element;
+    overlay.innerHTML = "";
+    hideTooltip();
+
+    const div = createChildElement(overlay, "div");
+    div.className = "overlay-box task-artifact-rules";
+
+    createChildElement(div, "h2").textContent = task.task_definition.name;
+    createChildElement(div, "p").textContent = "Artifacts to use automatically when this Task starts, every run. 0 means never.";
+
+    for (const item of getTaskArtifacts(task)) {
+        const definition = ITEMS[item] as ItemDefinition;
+        const per_rep = item != ItemType.Dreamcatcher;
+
+        const row = createChildElement(div, "div");
+        row.className = "task-artifact-rule";
+
+        const label = createChildElement(row, "div");
+        label.className = "task-artifact-rule-label";
+        createChildElement(label, "span").textContent = `${definition.icon}${definition.name}`;
+        const detail = createChildElement(label, "span");
+        detail.className = "task-artifact-rule-detail";
+        detail.textContent = per_rep ? `One per rep, on up to this many reps (you have ${GAMESTATE.items.get(item) ?? 0})` : `This many, right before the first rep (you have ${GAMESTATE.items.get(item) ?? 0})`;
+
+        createNumericInput(row, {
+            min: 0,
+            max: 999,
+            initialValue: getTaskArtifactRule(task.task_definition.id, item),
+            onChange: (value) => {
+                setTaskArtifactRule(task.task_definition.id, item, value);
+                saveGame();
+            },
+            ariaLabel: `${definition.name} to use on ${task.task_definition.name}`
+        });
+    }
+
+    const buttons = createChildElement(div, "div");
+    buttons.className = "confirmation-buttons";
+
+    const all_button = createChildElement(buttons, "button");
+    all_button.textContent = "Every Rep";
+    setupTooltipStatic(all_button, "Every Rep", "Sets each Artifact to be used on every rep of this Task");
+    all_button.addEventListener("click", () => {
+        for (const item of getTaskArtifacts(task)) {
+            setTaskArtifactRule(task.task_definition.id, item, item == ItemType.Dreamcatcher ? 999 : task.task_definition.max_reps);
+        }
+        saveGame();
+        showTaskArtifactRules(task);
+    });
+
+    const clear_button = createChildElement(buttons, "button");
+    clear_button.textContent = "Clear";
+    clear_button.addEventListener("click", () => {
+        for (const item of ARTIFACTS) {
+            setTaskArtifactRule(task.task_definition.id, item, 0);
+        }
+        saveGame();
+        showTaskArtifactRules(task);
+    });
+
+    const done_button = createChildElement(buttons, "button");
+    done_button.textContent = "Done";
+    done_button.addEventListener("click", () => { overlay.classList.add("hidden"); });
+
+    overlay.classList.remove("hidden");
 }
 
 function calcExpectedCompletions(task: Task, desired_completions: number) {

@@ -363,8 +363,69 @@ function updateActiveTask() {
     saveGame();
 }
 
+// MARK: Task Artifact rules
+// Fork addition: Artifacts can be set to get used automatically when a given Task starts
+
+function taskArtifactKey(task_id: number, item: ItemType) {
+    return `${task_id}:${item}`;
+}
+
+// How many of the Artifact to use on the Task each run. 0 if there's no rule
+export function getTaskArtifactRule(task_id: number, item: ItemType): number {
+    return GAMESTATE.task_artifact_rules.get(taskArtifactKey(task_id, item)) ?? 0;
+}
+
+export function setTaskArtifactRule(task_id: number, item: ItemType, amount: number) {
+    const key = taskArtifactKey(task_id, item);
+    if (amount > 0) {
+        GAMESTATE.task_artifact_rules.set(key, amount);
+    } else {
+        GAMESTATE.task_artifact_rules.delete(key);
+    }
+}
+
+function calcTaskArtifactUsesLeft(task: Task, item: ItemType): number {
+    const id = task.task_definition.id;
+    const rule = getTaskArtifactRule(id, item);
+    if (rule <= 0) {
+        return 0;
+    }
+
+    const used = GAMESTATE.task_artifact_uses.get(taskArtifactKey(id, item)) ?? 0;
+    return Math.max(0, Math.min(rule - used, GAMESTATE.items.get(item) ?? 0));
+}
+
+function spendTaskArtifact(task: Task, item: ItemType, amount: number) {
+    const key = taskArtifactKey(task.task_definition.id, item);
+    consumeItem(item, amount);
+    GAMESTATE.used_items.set(item, (GAMESTATE.used_items.get(item) ?? 0) + amount);
+    GAMESTATE.task_artifact_uses.set(key, (GAMESTATE.task_artifact_uses.get(key) ?? 0) + amount);
+    (ITEMS[item] as ItemDefinition).applyEffects(amount);
+}
+
+function applyTaskArtifactRules(task: Task) {
+    // These copy Items rather than affecting the Task, so the whole amount goes at once
+    const dreamcatchers = calcTaskArtifactUsesLeft(task, ItemType.Dreamcatcher);
+    if (dreamcatchers > 0) {
+        spendTaskArtifact(task, ItemType.Dreamcatcher, dreamcatchers);
+    }
+
+    // The rest affect a single Task rep each, so one is used per rep, and only if the rep wouldn't get the effect anyway
+    if (!task.hasted && GAMESTATE.queued_scrolls_of_haste == 0 && calcTaskArtifactUsesLeft(task, ItemType.ScrollOfHaste) > 0) {
+        spendTaskArtifact(task, ItemType.ScrollOfHaste, 1);
+    }
+    if (!task.xp_boosted && GAMESTATE.queued_magic_rings == 0 && calcTaskArtifactUsesLeft(task, ItemType.MagicRing) > 0) {
+        spendTaskArtifact(task, ItemType.MagicRing, 1);
+    }
+    if (task.task_definition.type == TaskType.Boss && !task.lightning && GAMESTATE.queued_lightning == 0 && calcTaskArtifactUsesLeft(task, ItemType.BottledLightning) > 0) {
+        spendTaskArtifact(task, ItemType.BottledLightning, 1);
+    }
+}
+
 // Note that free executions don't call this
 export function applyTaskRepStartEffects(task: Task) {
+    applyTaskArtifactRules(task);
+
     if (GAMESTATE.queued_scrolls_of_haste > 0) {
         task.hasted = true;
         GAMESTATE.queued_scrolls_of_haste--;
@@ -459,8 +520,10 @@ export function isTaskDisabledDueToTooStrongBoss(task: Task) {
         return false;
     }
 
-    const lightning = GAMESTATE.queued_lightning > 0 && task.task_definition.type == TaskType.Boss;
-    return calcTaskEnergyCost(task, GAMESTATE.queued_scrolls_of_haste > 0, lightning) > (GAMESTATE.current_energy * BOSS_MAX_ENERGY_DISPARITY);
+    // Artifacts that'd get used automatically when the Boss is started count too
+    const lightning = GAMESTATE.queued_lightning > 0 || calcTaskArtifactUsesLeft(task, ItemType.BottledLightning) > 0;
+    const haste = GAMESTATE.queued_scrolls_of_haste > 0 || calcTaskArtifactUsesLeft(task, ItemType.ScrollOfHaste) > 0;
+    return calcTaskEnergyCost(task, haste, lightning) > (GAMESTATE.current_energy * BOSS_MAX_ENERGY_DISPARITY);
 }
 
 export function isTaskDisabledDueToMissingItem(task: Task) {
@@ -694,6 +757,7 @@ function doAnyReset() {
     GAMESTATE.items_found_this_energy_reset = [];
     GAMESTATE.used_items.clear();
     GAMESTATE.items_gained_this_run.clear();
+    GAMESTATE.task_artifact_uses.clear();
     removeTemporarySkillBonuses();
 }
 
@@ -1567,6 +1631,8 @@ export class Gamestate {
     used_items: Map<ItemType, number> = new Map();
     items_gained_this_run: Map<ItemType, number> = new Map();
     best_items_per_run: Map<ItemType, number> = new Map();
+    task_artifact_rules: Map<string, number> = new Map();
+    task_artifact_uses: Map<string, number> = new Map();
     queued_scrolls_of_haste = 0;
     queued_magic_rings = 0;
     queued_lightning = 0;

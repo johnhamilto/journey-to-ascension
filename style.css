@@ -397,15 +397,28 @@ html.touch-input body {
     text-align: left;
 }
 
-/* Toggles automating the Task, and shows its position in the automation queue */
-.task .task-automation {
+.task-side-buttons {
+    display: flex;
+    flex-shrink: 0;
+    gap: 3px;
+    margin-left: 4px;
+    align-self: center;
+}
+
+.task-side-buttons:not(:has(> button:not(.hidden))) {
+    display: none;
+}
+
+/* Toggles automating the Task, and shows its position in the automation queue; and opens the Task's Artifact rules */
+.task .task-automation, .task .task-artifacts {
     flex-shrink: 0;
     width: 30px;
     height: 30px;
     min-height: 0;
-    margin: 0 0 0 4px;
+    margin: 0;
     padding: 0;
-    align-self: center;
+    overflow: hidden;
+    white-space: nowrap;
     justify-content: center;
     text-align: center;
     font-size: 0.85rem;
@@ -415,9 +428,15 @@ html.touch-input body {
     color: var(--default-text-color);
 }
 
-.task-automation:not(.on) {
+.task-automation:not(.on), .task-artifacts:not(.on) {
     filter: grayscale(1);
     opacity: 0.6;
+}
+
+.task .task-artifacts.on {
+    border-color: var(--on-border-color);
+    font-size: 0.7rem;
+    letter-spacing: -2px;
 }
 
 .task-automation.on {
@@ -1219,10 +1238,14 @@ footer {
         align-items: center;
     }
 
-    .task .task-automation {
+    .task .task-automation, .task .task-artifacts {
         width: 44px;
         height: 44px;
         font-size: 1rem;
+    }
+
+    .task .task-artifacts.on {
+        font-size: 0.75rem;
     }
 
     .task-reps {
@@ -1727,9 +1750,15 @@ html.touch-input .item-use-mode + button {
         display: contents;
     }
 
-    .task .task-automation {
+    .task-side-buttons {
         grid-area: automation;
+        flex-direction: column;
         margin: 0;
+    }
+
+    /* Stacked, the two share the height of one */
+    .task .task-side-buttons:has(> button:not(.hidden) ~ button:not(.hidden)) > button {
+        height: 30px;
     }
 
     .task .task-button {
@@ -1898,7 +1927,7 @@ html.high-contrast .numeric-input {
 }
 
 
-html.high-contrast .task .task-automation:not(.on) {
+html.high-contrast .task .task-automation:not(.on), html.high-contrast .task .task-artifacts:not(.on) {
     opacity: 1;
     background: #000;
     border-color: #fff;
@@ -1915,3 +1944,35 @@ html.high-contrast .task .task-automation:not(.on) {
     }
 }
 
+
+/* MARK: Task Artifact rules
+*/
+
+.task-artifact-rules {
+    width: min(420px, 100%);
+    text-align: center;
+}
+
+.task-artifact-rules h2, .task-artifact-rules p {
+    margin: 0;
+}
+
+.task-artifact-rule {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+}
+
+.task-artifact-rule-label {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.task-artifact-rule-detail {
+    color: var(--muted-text-color);
+    font-size: 0.8em;
+}
